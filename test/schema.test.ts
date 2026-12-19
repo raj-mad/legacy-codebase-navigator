@@ -139,3 +139,19 @@ END;
   assert.match(text, /`forgotten`/); // never touched
   assert.match(text, /sp_inner \(procedure\)[\s\S]*Builds SQL at run time/);
 });
+
+test("a model saved by an older version is scanned again, so new data such as SQL is not missed", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "stale-"));
+  await fs.writeFile(path.join(dir, "A.java"), "class A {}");
+  await scanCodebase(dir);
+  await fs.writeFile(path.join(dir, "schema.sql"), "CREATE TABLE t (id INT);");
+  // Pretend the saved model came from a version that did not read SQL.
+  const file = path.join(dir, ".navigator", "model.json");
+  const saved = JSON.parse(await fs.readFile(file, "utf8"));
+  delete saved.modelVersion;
+  delete saved.schemaTables;
+  await fs.writeFile(file, JSON.stringify(saved));
+  const { getModel } = await import("../src/store.js");
+  const m = await getModel(dir);
+  assert.equal(m.schemaTables?.length, 1);
+});

@@ -1,3 +1,4 @@
+import { MODEL_VERSION } from "./types.js";
 import type {
   CodebaseModel,
   Component,
@@ -86,6 +87,7 @@ export class ModelBuilder {
     languages: Record<string, number>,
   ): CodebaseModel {
     return {
+      modelVersion: MODEL_VERSION,
       root,
       scannedAt: new Date().toISOString(),
       fileCount,

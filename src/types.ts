@@ -131,7 +131,12 @@ export interface Routine {
   ref: SourceRef;
 }
 
+/** Bump when the model gains data, so a model saved by an older version is scanned again instead of reused. */
+export const MODEL_VERSION = 2;
+
 export interface CodebaseModel {
+  /** Absent in models saved by older versions. */
+  modelVersion?: number;
   root: string;
   scannedAt: string;
   fileCount: number;
