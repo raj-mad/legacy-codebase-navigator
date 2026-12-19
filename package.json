@@ -1,5 +1,5 @@
 {
-  "name": "legacy-codebase-navigator",
+  "name": "legacy-migration-navigator",
   "version": "0.1.0",
   "description": "MCP server and skill that maps a legacy codebase, proposes microservice boundaries, draws the architecture, and drafts requirements and stories with source citations.",
   "keywords": [
@@ -18,18 +18,18 @@
     "user-stories",
     "claude"
   ],
-  "homepage": "https://github.com/raj-mad/legacy-codebase-navigator#readme",
+  "homepage": "https://github.com/raj-mad/legacy-migration-navigator#readme",
   "bugs": {
-    "url": "https://github.com/raj-mad/legacy-codebase-navigator/issues"
+    "url": "https://github.com/raj-mad/legacy-migration-navigator/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/raj-mad/legacy-codebase-navigator.git"
+    "url": "git+https://github.com/raj-mad/legacy-migration-navigator.git"
   },
   "license": "MIT",
   "type": "module",
   "bin": {
-    "legacy-codebase-navigator": "dist/index.js"
+    "legacy-migration-navigator": "dist/index.js"
   },
   "main": "dist/index.js",
   "files": [

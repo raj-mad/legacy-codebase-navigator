@@ -1,7 +1,7 @@
-# Legacy Codebase Navigator
+# Legacy Migration Navigator
 
-[![CI](https://github.com/raj-mad/legacy-codebase-navigator/actions/workflows/ci.yml/badge.svg)](https://github.com/raj-mad/legacy-codebase-navigator/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/legacy-codebase-navigator)](https://www.npmjs.com/package/legacy-codebase-navigator)
+[![CI](https://github.com/raj-mad/legacy-migration-navigator/actions/workflows/ci.yml/badge.svg)](https://github.com/raj-mad/legacy-migration-navigator/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/legacy-migration-navigator)](https://www.npmjs.com/package/legacy-migration-navigator)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node 20+](https://img.shields.io/badge/node-%3E%3D20-brightgreen)
 
@@ -56,7 +56,7 @@ You need Node 20 or newer. Nothing else is installed, and no native build runs.
 **Claude Code**
 
 ```bash
-claude mcp add legacy-codebase-navigator -- npx -y legacy-codebase-navigator
+claude mcp add legacy-migration-navigator -- npx -y legacy-migration-navigator
 ```
 
 **Claude Desktop and other MCP clients** (add to the client's MCP config)
@@ -64,19 +64,19 @@ claude mcp add legacy-codebase-navigator -- npx -y legacy-codebase-navigator
 ```json
 {
   "mcpServers": {
-    "legacy-codebase-navigator": {
+    "legacy-migration-navigator": {
       "command": "npx",
-      "args": ["-y", "legacy-codebase-navigator"]
+      "args": ["-y", "legacy-migration-navigator"]
     }
   }
 }
 ```
 
-To enable the guided workflow, copy [`skills/legacy-codebase-navigator`](skills/legacy-codebase-navigator) into your client's skills directory.
+To enable the guided workflow, copy [`skills/legacy-migration-navigator`](skills/legacy-migration-navigator) into your client's skills directory.
 
 **Try it**
 
-> Scan C:\path\to\monolith with legacy-codebase-navigator. Propose service boundaries, draw the current and target architecture, then export the modernization pack on a new branch.
+> Scan C:\path\to\monolith with legacy-migration-navigator. Propose service boundaries, draw the current and target architecture, then export the modernization pack on a new branch.
 
 The scan writes a cache to `.navigator/model.json` inside the scanned folder, and the export writes to `docs/modernization`. Scan a clone if you do not want either in your working copy. Test sources (`src/test`) are skipped unless you pass `include_tests`.
 
@@ -338,15 +338,15 @@ Dependencies between classes are matched by simple class name, and method-level 
 ## Develop
 
 ```bash
-git clone https://github.com/raj-mad/legacy-codebase-navigator.git
-cd legacy-codebase-navigator
+git clone https://github.com/raj-mad/legacy-migration-navigator.git
+cd legacy-migration-navigator
 npm install
 npm run dev     # run the server from source over stdio
 npm run build
 npm test        # fixture-based tests
 ```
 
-To run your local build in a client, point it at `node /absolute/path/to/legacy-codebase-navigator/dist/index.js`. To try the server interactively, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector):
+To run your local build in a client, point it at `node /absolute/path/to/legacy-migration-navigator/dist/index.js`. To try the server interactively, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector):
 
 ```bash
 npx @modelcontextprotocol/inspector node dist/index.js

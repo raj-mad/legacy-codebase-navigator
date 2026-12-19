@@ -1,9 +1,9 @@
 ---
-name: legacy-codebase-navigator
-description: Analyze a legacy monolith (Java/Spring and Rust, other languages planned) and turn it into microservice requirements and user stories. Use when asked to understand, map, document or re-platform a legacy codebase, find its APIs, data access, stored procedures or messaging, or write migration requirements and stories. Works best with the legacy-codebase-navigator MCP server connected.
+name: legacy-migration-navigator
+description: Analyze a legacy monolith (Java/Spring and Rust, other languages planned) and turn it into microservice requirements and user stories. Use when asked to understand, map, document or re-platform a legacy codebase, find its APIs, data access, stored procedures or messaging, or write migration requirements and stories. Works best with the legacy-migration-navigator MCP server connected.
 ---
 
-# Legacy Codebase Navigator
+# Legacy Migration Navigator
 
 The MCP server indexes the code. You supply the judgment: reading the code, finding business rules, and writing requirements a team can build from.
 
