@@ -220,6 +220,16 @@ Least entangled first, scored as two points per module it depends on plus one pe
 The full report, with data ownership and communication suggestions, is in [`examples/legacy-shop/ARCHITECTURE.md`](examples/legacy-shop/ARCHITECTURE.md).
 <!-- architecture-example:end -->
 
+### See it on a real repository
+
+The same example lives in its own repository, [raj-mad/legacy-shop](https://github.com/raj-mad/legacy-shop), as if a team had pointed the navigator at their legacy code. The tool's `export_modernization_pack` command wrote the output into that repository as [pull request #1](https://github.com/raj-mad/legacy-shop/pull/1), so the architecture, requirements and stories were reviewed next to the code:
+
+- [`docs/modernization/ARCHITECTURE.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/ARCHITECTURE.md): the diagrams above, current and suggested target
+- [`docs/modernization/REQUIREMENTS.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/REQUIREMENTS.md): draft requirements with `file:line` citations, one page per module under `requirements/` for Confluence or Word
+- [`docs/modernization/STORIES.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/STORIES.md) and [`jira-stories.csv`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/jira-stories.csv): draft stories, and an epic-per-module CSV for Jira import
+
+To do the same on your own code, run `export_modernization_pack` with a branch name. It commits the files locally and never pushes, so you decide when to publish and open the pull request.
+
 ## Install
 
 ```bash
