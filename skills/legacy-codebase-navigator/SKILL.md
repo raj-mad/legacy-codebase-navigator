@@ -12,9 +12,10 @@ The MCP server indexes the code. You supply the judgment: reading the code, find
 1. **Scan.** Call `scan_codebase` with the repo's absolute path. Report the counts and any languages that were counted but not analyzed.
 2. **Map the surface.** Call `list_endpoints`, `map_data_access` and `map_messaging`. Note shared tables, stored procedures and message destinations used by more than one area.
 3. **Propose boundaries.** Call `propose_service_boundaries`. It clusters by type dependencies and shared tables, and reports shared tables, dependencies between modules and messaging seams. Challenge it: read the cited code for each shared table, merge modules that still look like one capability, and split modules that mix unrelated ones. A messaging seam is a good candidate for a service boundary, and a shared table is a migration risk that needs an owner.
-4. **Read the code behind the index.** For each candidate service, open the handlers, services and stored procedure definitions the tools cite. Capture business rules, validations, error handling, transaction boundaries and side effects. The scanner does not extract these.
-5. **Generate drafts.** Call `generate_requirements` and `generate_stories` for one module at a time. Merge in what you learned in step 4, replacing every TODO or open question you can resolve.
-6. **Review with the user.** Present boundaries, assumptions and unresolved questions before finalizing.
+4. **Draw the architecture.** Call `generate_architecture` to get diagrams of the current structure and the proposed service map, plus suggested table owners, communication patterns and a migration order. Treat these as drafts to challenge.
+5. **Read the code behind the index.** For each candidate service, open the handlers, services and stored procedure definitions the tools cite. Capture business rules, validations, error handling, transaction boundaries and side effects. The scanner does not extract these.
+6. **Generate drafts.** Call `generate_requirements` and `generate_stories` for one module at a time. Merge in what you learned in step 5, replacing every TODO or open question you can resolve.
+7. **Review with the user.** Present boundaries, assumptions and unresolved questions before finalizing.
 
 ## Rules
 

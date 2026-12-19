@@ -4,6 +4,7 @@ import { getModel } from "./store.js";
 import { scanCodebase } from "./scan/scan.js";
 import { renderBoundaries, renderRequirements } from "./generate/requirements.js";
 import { renderStories } from "./generate/stories.js";
+import { renderArchitecture } from "./generate/architecture.js";
 import { cite } from "./generate/modules.js";
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
@@ -114,6 +115,29 @@ export function createServer(): McpServer {
     async ({ path }) => {
       try {
         return ok(renderBoundaries(await getModel(path)));
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "generate_architecture",
+    {
+      title: "Generate architecture",
+      description:
+        "Draw the current structure of the codebase and a suggested target architecture as Mermaid diagrams. Also suggests data ownership for shared tables, how modules should communicate, and a migration order. Suggestions are rule-based starting points for a design discussion.",
+      inputSchema: {
+        path: pathArg,
+        view: z
+          .enum(["all", "current", "target"])
+          .optional()
+          .describe("current: the structure as found. target: the proposed services and suggestions. Default all."),
+      },
+    },
+    async ({ path, view }) => {
+      try {
+        return ok(renderArchitecture(await getModel(path), view ?? "all"));
       } catch (e) {
         return fail(e);
       }

@@ -1,4 +1,4 @@
-import type { CodebaseModel, DependencyKind } from "../types.js";
+import type { CodebaseModel, Dependency, DependencyKind, TypeNode } from "../types.js";
 import { makeModuleNamer } from "./packages.js";
 
 // Coupling-based clustering. Types and tables are nodes. Dependencies between
@@ -163,15 +163,33 @@ export function louvain(n: number, edges: [number, number, number][]): number[] 
  */
 export const MERGE_RATIO = 0.25;
 
+/**
+ * Two groups that each hold a table of their own are separate units of data
+ * ownership, so a call between their services is a boundary, not a split chain.
+ * They merge only when the coupling is much stronger. References between the
+ * entities or tables themselves (JPA associations) are data-model coupling and
+ * keep the lower ratio.
+ */
+export const MERGE_RATIO_OWNING_DATA = 0.5;
+
 export function mergeWeakSplits(
   comm: number[],
   edges: [number, number, number][],
-  ratio = MERGE_RATIO,
+  options: {
+    ratio?: number;
+    owningDataRatio?: number;
+    tableNodes?: Set<number>;
+    entityNodes?: Set<number>;
+  } = {},
 ): number[] {
+  const ratio = options.ratio ?? MERGE_RATIO;
+  const owningDataRatio = options.owningDataRatio ?? MERGE_RATIO_OWNING_DATA;
   const label = [...comm];
   for (;;) {
     const total = new Map<number, number>();
     const between = new Map<string, number>();
+    const dataCoupled = new Set<string>();
+    const dataNodes = new Set<number>([...(options.entityNodes ?? []), ...(options.tableNodes ?? [])]);
     for (const [a, b, w] of edges) {
       const ca = label[a];
       const cb = label[b];
@@ -182,13 +200,17 @@ export function mergeWeakSplits(
         total.set(cb, (total.get(cb) ?? 0) + w);
         const key = ca < cb ? `${ca}|${cb}` : `${cb}|${ca}`;
         between.set(key, (between.get(key) ?? 0) + w);
+        if (dataNodes.has(a) && dataNodes.has(b)) dataCoupled.add(key);
       }
     }
+    const owns = new Set<number>();
+    for (const t of options.tableNodes ?? []) owns.add(label[t]);
     let best: { a: number; b: number; r: number } | undefined;
     for (const [key, w] of [...between.entries()].sort((x, y) => x[0].localeCompare(y[0]))) {
       const [a, b] = key.split("|").map(Number);
       const r = w / Math.min(total.get(a)!, total.get(b)!);
-      if (r >= ratio && (!best || r > best.r + 1e-12)) best = { a, b, r };
+      const needed = owns.has(a) && owns.has(b) && !dataCoupled.has(key) ? owningDataRatio : ratio;
+      if (r >= needed && (!best || r > best.r + 1e-12)) best = { a, b, r };
     }
     if (!best) return label;
     for (let i = 0; i < label.length; i++) if (label[i] === best.b) label[i] = best.a;
@@ -210,6 +232,48 @@ interface Graph {
 /** A base type needs at least this many distinct subtypes to count as a hub. */
 export const HUB_MIN_SUBTYPES = 3;
 
+export interface ResolvedDependency {
+  d: Dependency;
+  target: TypeNode;
+}
+
+/**
+ * Matches each dependency's type name to a declared type. A name that matches
+ * several types is resolved by directory when that is unambiguous, and
+ * otherwise skipped and reported.
+ */
+export function resolveDependencies(model: CodebaseModel): {
+  resolved: ResolvedDependency[];
+  ambiguous: Set<string>;
+} {
+  const types = model.types ?? [];
+  const typeById = new Map(types.map((t) => [t.id, t]));
+  const bySimple = new Map<string, TypeNode[]>();
+  for (const t of types) {
+    const simple = t.name.split(".").pop()!;
+    bySimple.set(simple, [...(bySimple.get(simple) ?? []), t]);
+  }
+  const resolved: ResolvedDependency[] = [];
+  const ambiguous = new Set<string>();
+  for (const d of model.dependencies ?? []) {
+    const src = typeById.get(d.from);
+    if (!src) continue;
+    let target = d.toId ? typeById.get(d.toId) : undefined;
+    if (!target) {
+      const candidates = bySimple.get(d.to) ?? [];
+      if (candidates.length === 1) target = candidates[0];
+      else if (candidates.length > 1) {
+        const sameDir = candidates.filter((c) => dirOf(c.ref.file) === dirOf(src.ref.file));
+        if (sameDir.length === 1) target = sameDir[0];
+        else ambiguous.add(d.to);
+      }
+    }
+    if (!target || target.id === d.from) continue;
+    resolved.push({ d, target });
+  }
+  return { resolved, ambiguous };
+}
+
 function buildGraph(model: CodebaseModel): Graph {
   const types = model.types ?? [];
   const typeIndex = new Map<string, number>();
@@ -217,14 +281,6 @@ function buildGraph(model: CodebaseModel): Graph {
   const tableIndex = new Map<string, number>();
   let nodeCount = types.length;
   const edges: [number, number, number][] = [];
-  const ambiguous = new Set<string>();
-
-  const bySimple = new Map<string, typeof types>();
-  for (const t of types) {
-    const simple = t.name.split(".").pop()!;
-    bySimple.set(simple, [...(bySimple.get(simple) ?? []), t]);
-  }
-  const typeById = new Map(types.map((t) => [t.id, t]));
 
   const owned = new Set<string>();
   for (const x of [...model.endpoints, ...model.dataAccess, ...model.messaging]) {
@@ -232,24 +288,12 @@ function buildGraph(model: CodebaseModel): Graph {
   }
 
   // Resolve every dependency once, then find hubs before weighting edges.
-  const resolved: { d: (typeof model.dependencies)[number]; from: number; target: (typeof types)[number] }[] = [];
-  for (const d of model.dependencies ?? []) {
-    const from = typeIndex.get(d.from);
-    if (from === undefined) continue;
-    let target = d.toId ? typeById.get(d.toId) : undefined;
-    if (!target) {
-      const candidates = bySimple.get(d.to) ?? [];
-      if (candidates.length === 1) target = candidates[0];
-      else if (candidates.length > 1) {
-        const src = typeById.get(d.from)!;
-        const sameDir = candidates.filter((c) => dirOf(c.ref.file) === dirOf(src.ref.file));
-        if (sameDir.length === 1) target = sameDir[0];
-        else ambiguous.add(d.to);
-      }
-    }
-    if (!target || target.id === d.from) continue;
-    resolved.push({ d, from, target });
-  }
+  const { resolved: resolvedDeps, ambiguous } = resolveDependencies(model);
+  const resolved = resolvedDeps.map((r) => ({
+    d: r.d,
+    from: typeIndex.get(r.d.from)!,
+    target: r.target,
+  }));
 
   // A base class shared by many subtypes (BaseEntity, Person) says little about
   // which subtypes belong together, so its inheritance edges are not used.
@@ -304,7 +348,15 @@ export function analyzeBoundaries(model: CodebaseModel): BoundaryAnalysis {
 
   const moduleOf = makeModuleNamer(types.map((t) => t.ref.file));
   const g = buildGraph(model);
-  const comm = mergeWeakSplits(louvain(g.nodeCount, g.edges), g.edges);
+  const entityNodes = new Set<number>();
+  for (const d of model.dataAccess) {
+    const i = d.kind === "jpa-entity" && d.owner ? g.typeIndex.get(d.owner) : undefined;
+    if (i !== undefined) entityNodes.add(i);
+  }
+  const comm = mergeWeakSplits(louvain(g.nodeCount, g.edges), g.edges, {
+    tableNodes: new Set(g.tableIndex.values()),
+    entityNodes,
+  });
   const connected = new Set<number>();
   for (const [a, b] of g.edges) {
     connected.add(a);

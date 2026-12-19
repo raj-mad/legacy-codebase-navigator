@@ -6,4 +6,5 @@ import org.example.app.model.BaseEntity;
 @Table(name = "visits")
 public class Visit extends BaseEntity {
     private String description;
+    private PetType petType;
 }
