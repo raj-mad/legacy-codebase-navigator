@@ -64,7 +64,19 @@ All of this is rule-based. It states what the code shows and proposes the obviou
 
 The `view` argument limits the output to `current` or `target`. A codebase with one module gets the current structure and a statement that there is nothing to split.
 
-`examples/legacy-shop` is a retail monolith written to show the usual legacy problems. Its generated report is committed, and the diagrams in the README are copied from it. `npm run example` regenerates both, and a test fails if either is out of date.
+`test/fixtures/legacy-shop` is a retail monolith written to show the usual legacy problems. Its generated report is committed, and the diagrams in the README are copied from it. `npm run example` regenerates both, and a test fails if either is out of date.
+
+## Modernization pack
+
+`export_modernization_pack` (`src/export/pack.ts`) writes the outputs into the analyzed codebase so they can be reviewed in a pull request next to the code. The default folder is `docs/modernization`:
+
+- `ARCHITECTURE.md` and `BOUNDARIES.md`, the diagrams and module grouping.
+- `REQUIREMENTS.md` and `requirements/<module>.md`, one page per module for Confluence or a Word conversion.
+- `STORIES.md` and `stories/<module>.md`.
+- `jira-stories.csv`, one epic per module and one story per item, linked by epic name, with the columns Issue Type, Summary, Description, Epic Name, Epic Link and Labels.
+- `README.md`, which says what each file is and how to import it.
+
+The output folder must stay inside the scanned folder. With a `branch` argument the tool creates a local git branch and commits only that folder. It never pushes and never opens a pull request, so publishing stays a person's decision.
 
 ## Validation
 

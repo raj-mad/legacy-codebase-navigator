@@ -16,6 +16,7 @@ The MCP server indexes the code. You supply the judgment: reading the code, find
 5. **Read the code behind the index.** For each candidate service, open the handlers, services and stored procedure definitions the tools cite. Capture business rules, validations, error handling, transaction boundaries and side effects. The scanner does not extract these.
 6. **Generate drafts.** Call `generate_requirements` and `generate_stories` for one module at a time. Merge in what you learned in step 5, replacing every TODO or open question you can resolve.
 7. **Review with the user.** Present boundaries, assumptions and unresolved questions before finalizing.
+8. **Publish for review.** Call `export_modernization_pack` with a branch name such as `docs/modernization-pack`. It writes the pack into the codebase and commits it locally. With the user's approval, push the branch and open a pull request so the team reviews the architecture, requirements and stories next to the code. Stories go to Jira from `jira-stories.csv`, requirements to Confluence or Word from the markdown. Never push without asking.
 
 ## Rules
 

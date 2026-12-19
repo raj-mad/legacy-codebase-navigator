@@ -6,6 +6,35 @@ An open-source MCP server and skill that reads a legacy codebase, maps its APIs,
 
 Status: early scaffold. Java (Spring style) is analyzed with a tree-sitter parser. Other languages are counted but not analyzed yet.
 
+## See a real run
+
+We ran this tool on a small legacy shop application and saved the results in that application's own repository:
+
+**[github.com/raj-mad/legacy-shop](https://github.com/raj-mad/legacy-shop)**
+
+**What we did.** We pointed the tool at the shop's Java code and asked it to export a modernization pack on a new branch. The tool made one commit and did not push. We pushed it and opened [pull request #1](https://github.com/raj-mad/legacy-shop/pull/1), so the results could be reviewed like any other change.
+
+**What the pull request added.** Only documents, under `docs/modernization/`. The code was not changed.
+
+| File | What it gives you |
+|---|---|
+| [`ARCHITECTURE.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/ARCHITECTURE.md) | Two diagrams: how the code is organized today, and a suggested set of services. Also who should own each table and which service to move first |
+| [`REQUIREMENTS.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/REQUIREMENTS.md) | Draft requirements. Each one points to the file and line it came from |
+| [`STORIES.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/STORIES.md) | Draft stories for each service |
+| [`jira-stories.csv`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/jira-stories.csv) | The same stories, ready to import into Jira |
+
+**What it found in the shop:**
+
+- The code splits into six services: customer, order, inventory, billing, shipping and report.
+- Billing writes straight into the customers table, which belongs to another service.
+- Orders and inventory depend on each other, so that loop has to be broken first.
+- The nightly report reads tables from four other areas.
+- Three messages already pass between areas (`order.placed`, `order.cancelled`, `invoice.created`). These are the easiest places to cut.
+
+These are drafts from reading the code. A person still needs to check them and add the business rules.
+
+Want to do the same on your code? Ask your AI assistant to run `export_modernization_pack` with a branch name. See [Tools](#tools).
+
 ## Why both an MCP server and a skill
 
 - The **MCP server** does the mechanical work: walk a large repo, index it, and answer structured questions with source citations. It works in any MCP client (Claude, Codex, and others).
@@ -23,12 +52,13 @@ A skill alone struggles on very large repos. An MCP server alone produces drafts
 | `map_messaging` | JMS, Kafka, RabbitMQ, SQS consumers and producers |
 | `propose_service_boundaries` | Candidate modules clustered by type dependencies and shared tables, with shared tables and messaging seams |
 | `generate_architecture` | Mermaid diagrams of the current structure and a suggested target architecture, with data ownership, communication and migration order suggestions |
+| `export_modernization_pack` | Write the architecture, requirements, stories and a Jira CSV into the codebase under `docs/modernization`, optionally on a local branch ready for a pull request |
 | `generate_requirements` | Draft requirements with citations |
 | `generate_stories` | Draft stories with acceptance criteria skeletons |
 
 ## Example: a legacy monolith and the suggested target
 
-`examples/legacy-shop` is a small retail monolith with the usual legacy problems: one shared database, billing writing to the customers table, stored procedures, JMS between areas, services calling each other directly, and a nightly report that reads every table. These diagrams are the real output of `generate_architecture` on it. Regenerate them with `npm run example`.
+`test/fixtures/legacy-shop` is a small retail monolith with the usual legacy problems: one shared database, billing writing to the customers table, stored procedures, JMS between areas, services calling each other directly, and a nightly report that reads every table. These diagrams are the real output of `generate_architecture` on it. Regenerate them with `npm run example`.
 
 <!-- architecture-example:start -->
 ### Legacy structure
@@ -216,8 +246,18 @@ Least entangled first, scored as two points per module it depends on plus one pe
 | 5 | order | customer, inventory | billing, inventory, report, shipping | `customers` | publishes order.cancelled; publishes order.placed | Circular with inventory. Break the cycle first, with an event or by moving the shared data to one side. |
 | 6 | report | billing, customer, order, shipping | none | `customers`, `invoices`, `orders`, `shipments` | none | Depends on billing, customer, order, shipping. Extract after those, or replace the dependencies with APIs first. |
 
-The full report, with data ownership and communication suggestions, is in [`examples/legacy-shop/ARCHITECTURE.md`](examples/legacy-shop/ARCHITECTURE.md).
+The full report, with data ownership and communication suggestions, is in [`test/fixtures/legacy-shop/ARCHITECTURE.md`](test/fixtures/legacy-shop/ARCHITECTURE.md).
 <!-- architecture-example:end -->
+
+### See it on a real repository
+
+The same example lives in its own repository, [raj-mad/legacy-shop](https://github.com/raj-mad/legacy-shop), as if a team had pointed the navigator at their legacy code. The tool's `export_modernization_pack` command wrote the output into that repository as [pull request #1](https://github.com/raj-mad/legacy-shop/pull/1), so the architecture, requirements and stories were reviewed next to the code:
+
+- [`docs/modernization/ARCHITECTURE.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/ARCHITECTURE.md): the diagrams above, current and suggested target
+- [`docs/modernization/REQUIREMENTS.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/REQUIREMENTS.md): draft requirements with `file:line` citations, one page per module under `requirements/` for Confluence or Word
+- [`docs/modernization/STORIES.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/STORIES.md) and [`jira-stories.csv`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/jira-stories.csv): draft stories, and an epic-per-module CSV for Jira import
+
+To do the same on your own code, run `export_modernization_pack` with a branch name. It commits the files locally and never pushes, so you decide when to publish and open the pull request.
 
 ## Install
 

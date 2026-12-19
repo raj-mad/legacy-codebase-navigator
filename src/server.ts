@@ -5,6 +5,7 @@ import { scanCodebase } from "./scan/scan.js";
 import { renderBoundaries, renderRequirements } from "./generate/requirements.js";
 import { renderStories } from "./generate/stories.js";
 import { renderArchitecture } from "./generate/architecture.js";
+import { exportPack } from "./export/pack.js";
 import { cite } from "./generate/modules.js";
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
@@ -138,6 +139,44 @@ export function createServer(): McpServer {
     async ({ path, view }) => {
       try {
         return ok(renderArchitecture(await getModel(path), view ?? "all"));
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "export_modernization_pack",
+    {
+      title: "Export modernization pack",
+      description:
+        "Write the architecture report, boundaries, requirements, stories and a Jira CSV into the analyzed codebase (default folder docs/modernization), so they can be reviewed in a pull request. Requirements are markdown for Confluence or Word, stories are a Jira-importable CSV. With a branch name it also creates a local git branch and commits only that folder. It never pushes: publishing the branch and opening the pull request are left to the user.",
+      inputSchema: {
+        path: pathArg,
+        output_dir: z
+          .string()
+          .optional()
+          .describe("Folder for the documents, relative to the codebase root. Default docs/modernization."),
+        branch: z
+          .string()
+          .optional()
+          .describe("Create this local git branch and commit the pack on it. Not pushed."),
+      },
+    },
+    async ({ path, output_dir, branch }) => {
+      try {
+        const r = await exportPack(await getModel(path), { outputDir: output_dir, branch });
+        const lines = [`Wrote ${r.files.length} files to ${r.outputDir}`, ...r.files.map((f) => `  ${f}`)];
+        if (r.branch) {
+          lines.push(
+            "",
+            `Committed on local branch ${r.branch} (${r.commit}). Nothing was pushed.`,
+            `Next: git push -u origin ${r.branch}, then open a pull request into the default branch.`,
+          );
+        } else {
+          lines.push("", "No branch was created. Call again with a branch name to commit the pack for a pull request.");
+        }
+        return ok(lines.join("\n"));
       } catch (e) {
         return fail(e);
       }
