@@ -26,13 +26,14 @@ We ran this tool on a small legacy shop application and saved the results in tha
 
 **[github.com/raj-mad/legacy-shop](https://github.com/raj-mad/legacy-shop)**
 
-**What we did.** We pointed the tool at the shop's Java code and asked it to export a modernization pack on a new branch. The tool made one commit and did not push. We pushed it and opened [pull request #1](https://github.com/raj-mad/legacy-shop/pull/1), so the results could be reviewed like any other change.
+**What we did.** We pointed the tool at the shop's code and asked it to export a modernization pack on a new branch. The tool made one commit and did not push. We pushed it and opened a pull request, so the results could be reviewed like any other change. We did it twice: first on the Java code alone ([pull request #1](https://github.com/raj-mad/legacy-shop/pull/1)), then again after adding the shop's SQL files ([pull request #2](https://github.com/raj-mad/legacy-shop/pull/2)).
 
-**What the pull request added.** Only documents, under `docs/modernization/`. The code was not changed.
+**What the pull requests added.** Only documents, under `docs/modernization/`. The Java code was not changed.
 
 | File | What it gives you |
 |---|---|
 | [`ARCHITECTURE.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/ARCHITECTURE.md) | Two diagrams: how the code is organized today, and a suggested set of services. Also who should own each table and which service to move first |
+| [`SCHEMA.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/SCHEMA.md) | Every table and stored procedure from the SQL files, and what each procedure reads and writes |
 | [`REQUIREMENTS.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/REQUIREMENTS.md) | Draft requirements. Each one points to the file and line it came from |
 | [`STORIES.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/STORIES.md) | Draft stories for each service |
 | [`jira-stories.csv`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/jira-stories.csv) | The same stories, ready to import into Jira |
@@ -44,6 +45,12 @@ We ran this tool on a small legacy shop application and saved the results in tha
 - Orders and inventory depend on each other, so that loop has to be broken first.
 - The nightly report reads tables from four other areas.
 - Three messages already pass between areas (`order.placed`, `order.cancelled`, `invoice.created`). These are the easiest places to cut.
+
+**What the SQL files added.** The second run found things the Java code hid:
+
+- The stored procedure `sp_credit_check` reads the invoices table. So customer and billing depend on each other, which the first run could not see.
+- `sp_reserve_stock` reads order lines, so inventory depends on data that order owns.
+- Five foreign keys cross service lines, for example from invoices to customers. Each needs a plan before the tables can move to separate databases.
 
 These are drafts from reading the code. A person still needs to check them and add the business rules.
 
@@ -296,15 +303,7 @@ Least entangled first, scored as two points per module it depends on plus one pe
 The full report, with data ownership and communication suggestions, is in [`test/fixtures/legacy-shop/ARCHITECTURE.md`](test/fixtures/legacy-shop/ARCHITECTURE.md).
 <!-- architecture-example:end -->
 
-### See it on a real repository
-
-The same example lives in its own repository, [raj-mad/legacy-shop](https://github.com/raj-mad/legacy-shop), as if a team had pointed the navigator at their legacy code. The tool's `export_modernization_pack` command wrote the output into that repository as [pull request #1](https://github.com/raj-mad/legacy-shop/pull/1), so the architecture, requirements and stories were reviewed next to the code:
-
-- [`docs/modernization/ARCHITECTURE.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/ARCHITECTURE.md): the diagrams above, current and suggested target
-- [`docs/modernization/REQUIREMENTS.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/REQUIREMENTS.md): draft requirements with `file:line` citations, one page per module under `requirements/` for Confluence or Word
-- [`docs/modernization/STORIES.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/STORIES.md) and [`jira-stories.csv`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/jira-stories.csv): draft stories, and an epic-per-module CSV for Jira import
-
-To do the same on your own code, run `export_modernization_pack` with a branch name. It commits the files locally and never pushes, so you decide when to publish and open the pull request.
+The same example, with its generated output reviewed as pull requests, is in [raj-mad/legacy-shop](https://github.com/raj-mad/legacy-shop). See [See a real run](#see-a-real-run).
 
 ## How it works
 
