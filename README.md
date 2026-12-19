@@ -6,6 +6,35 @@ An open-source MCP server and skill that reads a legacy codebase, maps its APIs,
 
 Status: early scaffold. Java (Spring style) is analyzed with a tree-sitter parser. Other languages are counted but not analyzed yet.
 
+## See a real run
+
+We ran this tool on a small legacy shop application and saved the results in that application's own repository:
+
+**[github.com/raj-mad/legacy-shop](https://github.com/raj-mad/legacy-shop)**
+
+**What we did.** We pointed the tool at the shop's Java code and asked it to export a modernization pack on a new branch. The tool made one commit and did not push. We pushed it and opened [pull request #1](https://github.com/raj-mad/legacy-shop/pull/1), so the results could be reviewed like any other change.
+
+**What the pull request added.** Only documents, under `docs/modernization/`. The code was not changed.
+
+| File | What it gives you |
+|---|---|
+| [`ARCHITECTURE.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/ARCHITECTURE.md) | Two diagrams: how the code is organized today, and a suggested set of services. Also who should own each table and which service to move first |
+| [`REQUIREMENTS.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/REQUIREMENTS.md) | Draft requirements. Each one points to the file and line it came from |
+| [`STORIES.md`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/STORIES.md) | Draft stories for each service |
+| [`jira-stories.csv`](https://github.com/raj-mad/legacy-shop/blob/main/docs/modernization/jira-stories.csv) | The same stories, ready to import into Jira |
+
+**What it found in the shop:**
+
+- The code splits into six services: customer, order, inventory, billing, shipping and report.
+- Billing writes straight into the customers table, which belongs to another service.
+- Orders and inventory depend on each other, so that loop has to be broken first.
+- The nightly report reads tables from four other areas.
+- Three messages already pass between areas (`order.placed`, `order.cancelled`, `invoice.created`). These are the easiest places to cut.
+
+These are drafts from reading the code. A person still needs to check them and add the business rules.
+
+Want to do the same on your code? Ask your AI assistant to run `export_modernization_pack` with a branch name. See [Tools](#tools).
+
 ## Why both an MCP server and a skill
 
 - The **MCP server** does the mechanical work: walk a large repo, index it, and answer structured questions with source citations. It works in any MCP client (Claude, Codex, and others).
