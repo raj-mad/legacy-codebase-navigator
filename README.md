@@ -4,7 +4,7 @@
 
 An open-source MCP server and skill that reads a legacy codebase, maps its APIs, data access and messaging, and drafts requirements and stories for re-platforming it into microservices.
 
-Status: early scaffold. Java (Spring style) has a starter analyzer. Other languages are counted but not analyzed yet.
+Status: early scaffold. Java (Spring style) is analyzed with a tree-sitter parser. Other languages are counted but not analyzed yet.
 
 ## Why both an MCP server and a skill
 
@@ -61,6 +61,8 @@ npm test        # fixture-based tests
 1. Create `src/analyzers/<language>.ts` implementing `Analyzer` (see `src/analyzers/analyzer.ts`).
 2. Register it in `src/analyzers/index.ts`.
 3. Add a fixture under `test/fixtures/` and a test.
+
+`analyze` may be async, so parser-backed analyzers can load a grammar on first use. Grammar files live in `grammars/` (see `grammars/README.md`).
 
 See `docs/architecture.md` for the model and roadmap.
 

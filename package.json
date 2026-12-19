@@ -9,6 +9,7 @@
   "main": "dist/index.js",
   "files": [
     "dist",
+    "grammars",
     "skills"
   ],
   "scripts": {
@@ -21,10 +22,18 @@
   "engines": {
     "node": ">=20"
   },
-  "keywords": ["mcp", "modelcontextprotocol", "legacy", "modernization", "microservices", "claude"],
+  "keywords": [
+    "mcp",
+    "modelcontextprotocol",
+    "legacy",
+    "modernization",
+    "microservices",
+    "claude"
+  ],
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
+    "web-tree-sitter": "^0.27.3",
     "zod": "^3.25.0"
   },
   "devDependencies": {
