@@ -8,4 +8,4 @@ await fs.writeFile(path.join(exampleDir, "ARCHITECTURE.md"), report + "\n");
 const readmePath = path.join(root, "README.md");
 const readme = (await fs.readFile(readmePath, "utf8")).replace(/\r\n/g, "\n");
 await fs.writeFile(readmePath, replaceBlock(readme, readmeBlock));
-console.log("Updated examples/legacy-shop/ARCHITECTURE.md and the README example.");
+console.log("Updated test/fixtures/legacy-shop/ARCHITECTURE.md and the README example.");

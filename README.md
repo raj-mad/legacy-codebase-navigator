@@ -29,7 +29,7 @@ A skill alone struggles on very large repos. An MCP server alone produces drafts
 
 ## Example: a legacy monolith and the suggested target
 
-`examples/legacy-shop` is a small retail monolith with the usual legacy problems: one shared database, billing writing to the customers table, stored procedures, JMS between areas, services calling each other directly, and a nightly report that reads every table. These diagrams are the real output of `generate_architecture` on it. Regenerate them with `npm run example`.
+`test/fixtures/legacy-shop` is a small retail monolith with the usual legacy problems: one shared database, billing writing to the customers table, stored procedures, JMS between areas, services calling each other directly, and a nightly report that reads every table. These diagrams are the real output of `generate_architecture` on it. Regenerate them with `npm run example`.
 
 <!-- architecture-example:start -->
 ### Legacy structure
@@ -217,7 +217,7 @@ Least entangled first, scored as two points per module it depends on plus one pe
 | 5 | order | customer, inventory | billing, inventory, report, shipping | `customers` | publishes order.cancelled; publishes order.placed | Circular with inventory. Break the cycle first, with an event or by moving the shared data to one side. |
 | 6 | report | billing, customer, order, shipping | none | `customers`, `invoices`, `orders`, `shipments` | none | Depends on billing, customer, order, shipping. Extract after those, or replace the dependencies with APIs first. |
 
-The full report, with data ownership and communication suggestions, is in [`examples/legacy-shop/ARCHITECTURE.md`](examples/legacy-shop/ARCHITECTURE.md).
+The full report, with data ownership and communication suggestions, is in [`test/fixtures/legacy-shop/ARCHITECTURE.md`](test/fixtures/legacy-shop/ARCHITECTURE.md).
 <!-- architecture-example:end -->
 
 ### See it on a real repository

@@ -64,7 +64,7 @@ All of this is rule-based. It states what the code shows and proposes the obviou
 
 The `view` argument limits the output to `current` or `target`. A codebase with one module gets the current structure and a statement that there is nothing to split.
 
-`examples/legacy-shop` is a retail monolith written to show the usual legacy problems. Its generated report is committed, and the diagrams in the README are copied from it. `npm run example` regenerates both, and a test fails if either is out of date.
+`test/fixtures/legacy-shop` is a retail monolith written to show the usual legacy problems. Its generated report is committed, and the diagrams in the README are copied from it. `npm run example` regenerates both, and a test fails if either is out of date.
 
 ## Modernization pack
 
