@@ -20,7 +20,7 @@ The MCP server indexes the code. You supply the judgment: reading the code, find
 
 - Cite `file:line` for every requirement. Do not state behavior you have not seen in code.
 - Mark gaps explicitly (for example "unknown: retry policy"). Never guess.
-- Treat the scanner as a starting index. It uses heuristics and can miss multi-line annotations, SQL text blocks and XML-configured wiring. Search the code directly when something looks missing.
+- Treat the scanner as a starting index. The Java analyzer parses code with tree-sitter, so multi-line annotations, SQL text blocks and inner classes are covered. It still misses XML-configured wiring, MyBatis mapper XML, SQL files and call relationships between classes. Search the code directly when something looks missing.
 - Prefer stories that preserve existing behavior first. Redesign is a separate decision for the user.
 - Call out direct database sharing and stored procedures as migration risks.
 

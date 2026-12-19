@@ -13,5 +13,6 @@ export interface SourceFile {
 export interface Analyzer {
   language: Language;
   extensions: string[];
-  analyze(file: SourceFile, builder: ModelBuilder): void;
+  /** May be async so parser-backed analyzers can load grammars lazily. */
+  analyze(file: SourceFile, builder: ModelBuilder): void | Promise<void>;
 }

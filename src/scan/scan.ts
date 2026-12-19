@@ -23,7 +23,7 @@ export async function scanCodebase(rootInput: string): Promise<CodebaseModel> {
     const analyzer = analyzerFor(f.ext);
     if (!analyzer) continue;
     const text = await fs.readFile(f.abs, "utf8");
-    analyzer.analyze({ relPath: f.rel, text }, builder);
+    await analyzer.analyze({ relPath: f.rel, text }, builder);
   }
 
   const model = builder.build(root, fileCount, languages);
