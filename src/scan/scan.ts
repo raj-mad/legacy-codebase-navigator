@@ -4,7 +4,7 @@ import { ModelBuilder } from "../model.js";
 import { analyzerFor, extensionLanguages } from "../analyzers/index.js";
 import type { CodebaseModel } from "../types.js";
 import { walk } from "./walk.js";
-import { resolveEntityTables } from "./resolve.js";
+import { resolveEntityTables, resolveRoutines } from "./resolve.js";
 
 export interface ScanOptions {
   /** Scan test sources (src/test and similar). Off by default so tests do not shape the boundaries. */
@@ -40,6 +40,7 @@ export async function scanCodebase(
 
   const model = builder.build(root, fileCount, languages);
   resolveEntityTables(model);
+  resolveRoutines(model);
   await persist(model);
   return model;
 }

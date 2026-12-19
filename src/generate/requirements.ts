@@ -1,4 +1,5 @@
 import type { CodebaseModel } from "../types.js";
+import { routineFinder } from "../scan/resolve.js";
 import { boundariesOf, cite, groupByModule } from "./modules.js";
 
 export function renderBoundaries(model: CodebaseModel): string {
@@ -44,7 +45,7 @@ export function renderBoundaries(model: CodebaseModel): string {
       out.push("Tables touched from more than one module. Each needs an owner and an API or event for the others.", "");
       for (const t of analysis.sharedTables) {
         out.push(`- \`${t.table}\` (placed in ${t.owner}):`);
-        for (const a of t.access) out.push(`  - ${a.module}, ${a.operation}: ${a.file}:${a.line}`);
+        for (const a of t.access) out.push(`  - ${a.module}, ${a.operation}${a.via ? ` via ${a.via}` : ""}: ${a.file}:${a.line}`);
       }
     } else {
       out.push("None found.");
@@ -70,6 +71,17 @@ export function renderBoundaries(model: CodebaseModel): string {
       out.push("None found.");
     }
     out.push("");
+
+    if (analysis.crossForeignKeys.length) {
+      out.push("## Foreign keys across modules", "");
+      out.push("Keys from a table in one module to a table placed in another. Each needs a decision before the tables can live in separate databases.", "");
+      for (const fk of analysis.crossForeignKeys) {
+        out.push(
+          `- \`${fk.table.toLowerCase()}.${fk.columns.join(", ")}\` -> \`${fk.refTable.toLowerCase()}\` (${fk.fromModule} -> ${fk.toModule}): ${fk.file}:${fk.line}`,
+        );
+      }
+      out.push("");
+    }
 
     out.push("## Messaging seams", "");
     if (analysis.seams.length) {
@@ -98,6 +110,7 @@ export function renderRequirements(model: CodebaseModel, moduleName?: string): s
   );
   if (!mods.length) return `No findings for module "${moduleName ?? "*"}".`;
 
+  const findRoutine = routineFinder(model.routines ?? []);
   const out: string[] = ["# Draft requirements (generated from static analysis)", ""];
   for (const m of mods) {
     const tag = m.name.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "MOD";
@@ -122,12 +135,13 @@ export function renderRequirements(model: CodebaseModel, moduleName?: string): s
     if (m.dataAccess.length) {
       out.push("### Data");
       for (const d of m.dataAccess) {
+        const routine = d.kind === "stored-procedure" ? findRoutine(d.target) : undefined;
         const verb =
           d.kind === "stored-procedure"
-            ? `invoke stored procedure \`${d.target}\``
+            ? `invoke stored procedure \`${d.target}\`${routine ? ` (defined at ${cite(routine.ref)})` : ""}`
             : d.kind === "jpa-entity"
               ? `own the persisted entity/table \`${d.target}\``
-              : `${d.operation === "read" ? "read from" : "write to"} \`${d.target}\``;
+              : `${d.operation === "read" ? "read from" : "write to"} \`${d.target}\`${d.via ? ` through \`${d.via}\`` : ""}`;
         out.push(`- ${id()}: The service shall ${verb}. Source: ${cite(d.ref)}`);
       }
       out.push("");

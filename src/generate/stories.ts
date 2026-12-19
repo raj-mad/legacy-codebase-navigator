@@ -1,4 +1,5 @@
 import type { CodebaseModel } from "../types.js";
+import { routineFinder } from "../scan/resolve.js";
 import { cite, groupByModule } from "./modules.js";
 
 export interface StoryDraft {
@@ -18,6 +19,7 @@ export function buildStories(model: CodebaseModel, moduleName?: string): EpicDra
   const mods = [...groupByModule(model).values()].filter(
     (m) => !moduleName || m.name === moduleName,
   );
+  const findRoutine = routineFinder(model.routines ?? []);
   return mods.map((m) => {
     const stories: StoryDraft[] = [];
     const story = (title: string, lines: string[]) => stories.push({ title, lines });
@@ -42,7 +44,13 @@ export function buildStories(model: CodebaseModel, moduleName?: string): EpicDra
         "- Given the tables used by this module, when other modules need the data, then they go through an API or event rather than direct SQL.",
         ...m.dataAccess
           .filter((d) => d.kind === "stored-procedure")
-          .map((d) => `- TODO: port or replace stored procedure \`${d.target}\` (${cite(d.ref)}).`),
+          .map((d) => {
+            const r = findRoutine(d.target);
+            const detail = r
+              ? ` It is defined at ${cite(r.ref)}${r.reads.length ? `, reads ${r.reads.join(", ")}` : ""}${r.writes.length ? `, writes ${r.writes.join(", ")}` : ""}${r.dynamicSql ? ", and builds SQL at run time" : ""}.`
+              : "";
+            return `- TODO: port or replace stored procedure \`${d.target}\` (called at ${cite(d.ref)}).${detail}`;
+          }),
       ]);
     }
 

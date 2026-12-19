@@ -4,7 +4,7 @@
 
 An open-source MCP server and skill that reads a legacy codebase, maps its APIs, data access and messaging, and drafts requirements and stories for re-platforming it into microservices.
 
-Status: early scaffold. Java (Spring style) is analyzed with a tree-sitter parser. Other languages are counted but not analyzed yet.
+Status: early scaffold. Java (Spring style) is analyzed with a tree-sitter parser, and SQL files (Oracle, DB2, PostgreSQL, MySQL) are read for tables, keys and stored procedures. Other languages are counted but not analyzed yet.
 
 ## See a real run
 
@@ -51,6 +51,7 @@ A skill alone struggles on very large repos. An MCP server alone produces drafts
 | `map_data_access` | Entities, SQL tables, stored procedures |
 | `map_messaging` | JMS, Kafka, RabbitMQ, SQS consumers and producers |
 | `propose_service_boundaries` | Candidate modules clustered by type dependencies and shared tables, with shared tables and messaging seams |
+| `map_schema` | Tables, keys and indexes from SQL files, what each stored procedure, view and trigger reads and writes (Oracle, DB2, PostgreSQL, MySQL), who calls them, and foreign keys that cross modules |
 | `generate_architecture` | Mermaid diagrams of the current structure and a suggested target architecture, with data ownership, communication and migration order suggestions |
 | `export_modernization_pack` | Write the architecture, requirements, stories and a Jira CSV into the codebase under `docs/modernization`, optionally on a local branch ready for a pull request |
 | `generate_requirements` | Draft requirements with citations |
@@ -113,11 +114,11 @@ flowchart LR
   n_order_svc --> n_order_ent
   n_shipping_ctrl --> n_shipping_svc
   n_shipping_svc --> n_shipping_other
-  t_orders[("orders")]
   t_customers[("customers")]
+  t_orders[("orders")]
   t_invoices[("invoices")]
-  t_shipments[("shipments")]
   t_order_lines[("order_lines")]
+  t_shipments[("shipments")]
   t_stock_items[("stock_items")]
   t_p_sp_credit_check[("proc sp_credit_check")]
   t_p_sp_reserve_stock[("proc sp_reserve_stock")]
@@ -148,6 +149,11 @@ flowchart LR
   n_shipping_other -->|"read"| t_shipments
   n_shipping_other -->|"read"| t_orders
   n_shipping_other -->|"write"| t_shipments
+  n_customer_other -->|"read (via sp_credit_check)"| t_customers
+  n_customer_other -->|"read (via sp_credit_check)"| t_invoices
+  n_customer_other -->|"write (via sp_credit_check)"| t_customers
+  n_inventory_other -->|"read (via sp_reserve_stock)"| t_order_lines
+  n_inventory_other -->|"write (via sp_reserve_stock)"| t_stock_items
   q_jms_order_placed{{"order.placed"}}
   q_jms_order_placed -->|"consumes"| n_billing_svc
   q_jms_invoice_created{{"invoice.created"}}
@@ -214,6 +220,7 @@ flowchart LR
   core_billing -.->|"writes (shared)"| tb_customers
   core_order -.->|"reads (shared)"| tb_customers
   core_report -.->|"reads (shared)"| tb_customers
+  core_customer -.->|"reads (shared)"| tb_invoices
   core_report -.->|"reads (shared)"| tb_invoices
   core_inventory -.->|"reads (shared)"| tb_order_lines
   core_billing -.->|"reads (shared)"| tb_orders
@@ -239,10 +246,10 @@ Least entangled first, scored as two points per module it depends on plus one pe
 
 | Order | Module | Depends on | Used by | Shared tables touched | Events | Note |
 |---|---|---|---|---|---|---|
-| 1 | customer | none | billing, order, report | none | none | No outbound dependencies. Other modules rely on it, so give it a stable API first. |
-| 2 | inventory | order | order | `order_lines` | consumes order.cancelled | Circular with order. Break the cycle first, with an event or by moving the shared data to one side. |
-| 3 | shipping | order | report | `orders` | consumes invoice.created | Depends on order and is used by report. Extract later. |
-| 4 | billing | customer, order | report | `customers`, `orders` | publishes invoice.created; consumes order.placed | Depends on customer, order and is used by report. Extract later. |
+| 1 | inventory | order | order | `order_lines` | consumes order.cancelled | Circular with order. Break the cycle first, with an event or by moving the shared data to one side. |
+| 2 | shipping | order | report | `orders` | consumes invoice.created | Depends on order and is used by report. Extract later. |
+| 3 | customer | billing | billing, order, report | `invoices` | none | Circular with billing. Break the cycle first, with an event or by moving the shared data to one side. |
+| 4 | billing | customer, order | customer, report | `customers`, `orders` | publishes invoice.created; consumes order.placed | Circular with customer. Break the cycle first, with an event or by moving the shared data to one side. |
 | 5 | order | customer, inventory | billing, inventory, report, shipping | `customers` | publishes order.cancelled; publishes order.placed | Circular with inventory. Break the cycle first, with an event or by moving the shared data to one side. |
 | 6 | report | billing, customer, order, shipping | none | `customers`, `invoices`, `orders`, `shipments` | none | Depends on billing, customer, order, shipping. Extract after those, or replace the dependencies with APIs first. |
 

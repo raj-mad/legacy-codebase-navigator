@@ -209,6 +209,20 @@ class FileAnalysis {
     switch (node.type) {
       case "field_declaration":
         this.depend("field", node.childForFieldName("type"));
+        // A join table or element collection table has no entity class, but the table is real.
+        for (const a of annotationsOf(node)) {
+          if (a.name !== "JoinTable" && a.name !== "CollectionTable") continue;
+          const table = argStrings(a, ["name"], this.consts)[0];
+          if (!table || !this.owner) continue;
+          this.b.dataAccess.push({
+            id: this.b.id("data"),
+            kind: "jpa-entity",
+            target: table,
+            operation: "unknown",
+            owner: this.owner,
+            ref: this.ref(node),
+          });
+        }
         break;
       case "local_variable_declaration":
         this.depend("local", node.childForFieldName("type"));

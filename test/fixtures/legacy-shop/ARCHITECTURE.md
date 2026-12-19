@@ -54,11 +54,11 @@ flowchart LR
   n_order_svc --> n_order_ent
   n_shipping_ctrl --> n_shipping_svc
   n_shipping_svc --> n_shipping_other
-  t_orders[("orders")]
   t_customers[("customers")]
+  t_orders[("orders")]
   t_invoices[("invoices")]
-  t_shipments[("shipments")]
   t_order_lines[("order_lines")]
+  t_shipments[("shipments")]
   t_stock_items[("stock_items")]
   t_p_sp_credit_check[("proc sp_credit_check")]
   t_p_sp_reserve_stock[("proc sp_reserve_stock")]
@@ -89,6 +89,11 @@ flowchart LR
   n_shipping_other -->|"read"| t_shipments
   n_shipping_other -->|"read"| t_orders
   n_shipping_other -->|"write"| t_shipments
+  n_customer_other -->|"read (via sp_credit_check)"| t_customers
+  n_customer_other -->|"read (via sp_credit_check)"| t_invoices
+  n_customer_other -->|"write (via sp_credit_check)"| t_customers
+  n_inventory_other -->|"read (via sp_reserve_stock)"| t_order_lines
+  n_inventory_other -->|"write (via sp_reserve_stock)"| t_stock_items
   q_jms_order_placed{{"order.placed"}}
   q_jms_order_placed -->|"consumes"| n_billing_svc
   q_jms_invoice_created{{"invoice.created"}}
@@ -155,6 +160,7 @@ flowchart LR
   core_billing -.->|"writes (shared)"| tb_customers
   core_order -.->|"reads (shared)"| tb_customers
   core_report -.->|"reads (shared)"| tb_customers
+  core_customer -.->|"reads (shared)"| tb_invoices
   core_report -.->|"reads (shared)"| tb_invoices
   core_inventory -.->|"reads (shared)"| tb_order_lines
   core_billing -.->|"reads (shared)"| tb_orders
@@ -183,12 +189,25 @@ The owner is the module that writes the table most. Every other module needs a w
 | `customers` | customer | billing | write | Route writes through the owner's API, or move this logic into the owner | src/main/java/com/acme/retail/billing/InvoiceDao.java:12 |
 | `customers` | customer | order | read | The owner exposes a read API or a replicated read model fed by events | src/main/java/com/acme/retail/order/OrderDao.java:5 |
 | `customers` | customer | report | read | The owner exposes a read API or a replicated read model fed by events | src/main/java/com/acme/retail/report/ReportDao.java:5 |
+| `invoices` | billing | customer | read (via sp_credit_check) | The owner exposes a read API or a replicated read model fed by events | src/main/java/com/acme/retail/customer/CustomerDao.java:14 |
 | `invoices` | billing | report | read | The owner exposes a read API or a replicated read model fed by events | src/main/java/com/acme/retail/report/ReportDao.java:5 |
-| `order_lines` | order | inventory | read | The owner exposes a read API or a replicated read model fed by events | src/main/java/com/acme/retail/inventory/InventoryDao.java:13 |
+| `order_lines` | order | inventory | read, read (via sp_reserve_stock) | The owner exposes a read API or a replicated read model fed by events | src/main/java/com/acme/retail/inventory/InventoryDao.java:13; src/main/java/com/acme/retail/inventory/InventoryDao.java:9 |
 | `orders` | order | billing | read | The owner exposes a read API or a replicated read model fed by events | src/main/java/com/acme/retail/billing/InvoiceDao.java:9 |
 | `orders` | order | report | read | The owner exposes a read API or a replicated read model fed by events | src/main/java/com/acme/retail/report/ReportDao.java:5 |
 | `orders` | order | shipping | read | The owner exposes a read API or a replicated read model fed by events | src/main/java/com/acme/retail/shipping/ShipmentDao.java:9 |
 | `shipments` | shipping | report | read | The owner exposes a read API or a replicated read model fed by events | src/main/java/com/acme/retail/report/ReportDao.java:5 |
+
+## Foreign keys across services
+
+These keys point from a table in one proposed service to a table in another. They cannot stay as database constraints once the tables live in different databases. Keep the id as a plain column, check it through the owner's API or an event, and let the owner delete or archive in a way the others can follow.
+
+| Table | Key | References | From | To | Defined in |
+|---|---|---|---|---|---|
+| `invoices` | customer_id | `customers` | billing | customer | src/main/resources/db/schema.sql:35 |
+| `invoices` | order_id | `orders` | billing | order | src/main/resources/db/schema.sql:35 |
+| `order_lines` | sku | `stock_items` | order | inventory | src/main/resources/db/schema.sql:25 |
+| `orders` | customer_id | `customers` | order | customer | src/main/resources/db/schema.sql:17 |
+| `shipments` | order_id | `orders` | shipping | order | src/main/resources/db/schema.sql:45 |
 
 ## Suggested communication
 
@@ -204,10 +223,10 @@ Least entangled first, scored as two points per module it depends on plus one pe
 
 | Order | Module | Depends on | Used by | Shared tables touched | Events | Note |
 |---|---|---|---|---|---|---|
-| 1 | customer | none | billing, order, report | none | none | No outbound dependencies. Other modules rely on it, so give it a stable API first. |
-| 2 | inventory | order | order | `order_lines` | consumes order.cancelled | Circular with order. Break the cycle first, with an event or by moving the shared data to one side. |
-| 3 | shipping | order | report | `orders` | consumes invoice.created | Depends on order and is used by report. Extract later. |
-| 4 | billing | customer, order | report | `customers`, `orders` | publishes invoice.created; consumes order.placed | Depends on customer, order and is used by report. Extract later. |
+| 1 | inventory | order | order | `order_lines` | consumes order.cancelled | Circular with order. Break the cycle first, with an event or by moving the shared data to one side. |
+| 2 | shipping | order | report | `orders` | consumes invoice.created | Depends on order and is used by report. Extract later. |
+| 3 | customer | billing | billing, order, report | `invoices` | none | Circular with billing. Break the cycle first, with an event or by moving the shared data to one side. |
+| 4 | billing | customer, order | customer, report | `customers`, `orders` | publishes invoice.created; consumes order.placed | Circular with customer. Break the cycle first, with an event or by moving the shared data to one side. |
 | 5 | order | customer, inventory | billing, inventory, report, shipping | `customers` | publishes order.cancelled; publishes order.placed | Circular with inventory. Break the cycle first, with an event or by moving the shared data to one side. |
 | 6 | report | billing, customer, order, shipping | none | `customers`, `invoices`, `orders`, `shipments` | none | Depends on billing, customer, order, shipping. Extract after those, or replace the dependencies with APIs first. |
 

@@ -78,6 +78,18 @@ The `view` argument limits the output to `current` or `target`. A codebase with 
 
 The output folder must stay inside the scanned folder. With a `branch` argument the tool creates a local git branch and commits only that folder. It never pushes and never opens a pull request, so publishing stays a person's decision.
 
+## SQL schema and stored procedures
+
+`src/analyzers/sql/` reads `.sql`, `.ddl`, `.pks`, `.pkb`, `.plsql`, `.prc`, `.fnc` and `.trg` files outside test folders. It has no dependencies. A small tokenizer drops comments and understands quoted names, `''` strings, PostgreSQL dollar quoting, the Oracle `/` terminator, MySQL `DELIMITER` and the DB2 `--#SET TERMINATOR` directive. A statement splitter ends a routine where its BEGIN and END balance, or at a terminator.
+
+The model gains `schemaTables` (columns, primary key, foreign keys, indexes) and `routines` (procedures, functions, triggers, views, package bodies, each with the tables it reads and writes and the routines it calls). A table or routine defined more than once, such as the per dialect copies of `schema.sql` in a project, is merged.
+
+After the scan, `resolveRoutines` links Java to SQL. A call to a stored procedure, and a query on a view, add data access entries for the tables behind them. Those entries carry `via` with the procedure or view name and point at the Java call site. They count for shared table reports and ownership, so a customer service that calls a procedure which reads invoices shows up as a reader of invoices. They are left out of the clustering graph, because adding them made small examples flip between groupings.
+
+Foreign keys are also left out of the graph. Legacy schemas link almost every table to another, and using the links as edges joined every module into one. They are reported as foreign keys across services instead, with the suggestion to replace each with a plain id checked through the owner's API or an event.
+
+`map_schema` prints tables, routines, who calls them, tables no code touches and foreign keys across modules. The modernization pack includes it as `SCHEMA.md` when SQL files exist.
+
 ## Validation
 
 See `docs/validation.md` for results on real codebases.
@@ -85,7 +97,8 @@ See `docs/validation.md` for results on real codebases.
 ## Known limits
 
 - XML-configured wiring and MyBatis mapper XML are not read.
-- `.sql` schema and migration files are not read yet (roadmap item 3).
+- SQL files are read as text. Statements built at run time (EXECUTE IMMEDIATE, PREPARE, EXEC with a string) are flagged, not followed. A routine called by another routine is followed only when it is called with CALL, EXEC, PERFORM or a plain `name(...);` statement and the name exists in the scan. Triggers are listed but their effect on other tables is not added to the code that fires them. Package specifications are ignored and a package body is treated as one routine.
+- Foreign keys do not influence the grouping, only the report.
 - Constants are resolved only within the same file.
 - Dependencies are matched by simple type name. Imports are not used, so two classes with the same name in different packages are only told apart by directory.
 - Method-level call edges are not recorded. A field of a type is treated as a dependency on it.
@@ -98,6 +111,6 @@ See `docs/validation.md` for results on real codebases.
 
 1. Tree-sitter parsing for Java (done).
 2. Dependency graph and shared-table analysis to drive boundary proposals (done).
-3. Stored procedure and DB schema ingestion (Oracle, DB2, PostgreSQL).
+3. Stored procedure and DB schema ingestion (Oracle, DB2, PostgreSQL, MySQL) (done).
 4. Analyzers for C#, TypeScript/JavaScript, Go, Rust, Python.
 5. Export formats (Markdown files, Jira CSV).

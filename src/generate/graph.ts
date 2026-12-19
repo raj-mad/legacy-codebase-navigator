@@ -43,7 +43,7 @@ export interface SharedTable {
   table: string;
   owner: string; // module the clustering placed the table in
   modules: string[]; // every module that touches it
-  access: { module: string; operation: string; file: string; line: number }[];
+  access: { module: string; operation: string; via?: string; file: string; line: number }[];
 }
 
 export interface Seam {
@@ -60,6 +60,18 @@ export interface CrossDependency {
   examples: string[];
 }
 
+/** A foreign key between tables that the clustering placed in different modules. */
+export interface CrossForeignKey {
+  table: string; // the table that holds the key
+  refTable: string;
+  columns: string[];
+  fromModule: string;
+  toModule: string;
+  constraint?: string;
+  file: string;
+  line: number;
+}
+
 export interface BoundaryAnalysis {
   /** False when the model has no type information, for example an old model.json. */
   graphBased: boolean;
@@ -68,6 +80,8 @@ export interface BoundaryAnalysis {
   seams: Seam[];
   sharedTypes: SharedType[];
   crossDependencies: CrossDependency[];
+  /** Foreign keys that cross module boundaries. Empty when no SQL schema was found. */
+  crossForeignKeys: CrossForeignKey[];
   ambiguous: string[]; // type names that matched more than one declaration
   /** Maps a TypeNode id to its module name. */
   moduleOfType: Map<string, string>;
@@ -326,8 +340,14 @@ function buildGraph(model: CodebaseModel): Graph {
     const from = a.owner ? typeIndex.get(a.owner) : undefined;
     if (from === undefined) continue;
     const key = (a.kind === "stored-procedure" ? "proc:" : "") + normalizeTable(a.target);
+    // Access inside a stored procedure or view is reported as shared table use and counts for ownership,
+    // but it does not pull types together. Linking it into the graph made small examples flip between
+    // groupings, and a procedure body says less about which code belongs together than code that names the table.
+    if (a.via) continue;
     edges.push([from, tableNode(key), TABLE_WEIGHT[a.operation]]);
   }
+  // Foreign keys are deliberately not edges. Legacy schemas link almost every table to another, so using them
+  // to cluster joins all modules into one. They are reported as cross-module links instead.
   return { typeIndex, tableIndex, nodeCount, edges, ambiguous, hubs };
 }
 
@@ -341,6 +361,7 @@ export function analyzeBoundaries(model: CodebaseModel): BoundaryAnalysis {
       seams: [],
       sharedTypes: [],
       crossDependencies: [],
+      crossForeignKeys: [],
       ambiguous: [],
       moduleOfType: new Map(),
     };
@@ -499,6 +520,7 @@ export function analyzeBoundaries(model: CodebaseModel): BoundaryAnalysis {
       .map((a) => ({
         module: a.owner ? (moduleOfType.get(a.owner) ?? moduleOf(a.ref.file)) : moduleOf(a.ref.file),
         operation: a.operation,
+        via: a.via,
         file: a.ref.file,
         line: a.ref.line,
       }));
@@ -523,6 +545,31 @@ export function analyzeBoundaries(model: CodebaseModel): BoundaryAnalysis {
     }
   }
 
+  const crossForeignKeys: CrossForeignKey[] = [];
+  for (const t of model.schemaTables ?? []) {
+    const fi = g.tableIndex.get(normalizeTable(t.name));
+    const fromModule = fi === undefined ? undefined : moduleOfNode(fi);
+    if (!fromModule) continue;
+    for (const fk of t.foreignKeys) {
+      const ti = g.tableIndex.get(normalizeTable(fk.refTable));
+      const toModule = ti === undefined ? undefined : moduleOfNode(ti);
+      if (!toModule || toModule === fromModule) continue;
+      crossForeignKeys.push({
+        table: t.name,
+        refTable: fk.refTable,
+        columns: fk.columns,
+        fromModule,
+        toModule,
+        constraint: fk.name,
+        file: t.ref.file,
+        line: t.ref.line,
+      });
+    }
+  }
+  crossForeignKeys.sort(
+    (a, b) => a.fromModule.localeCompare(b.fromModule) || a.table.localeCompare(b.table) || a.refTable.localeCompare(b.refTable),
+  );
+
   return {
     graphBased: true,
     modules,
@@ -530,6 +577,7 @@ export function analyzeBoundaries(model: CodebaseModel): BoundaryAnalysis {
     seams,
     sharedTypes,
     crossDependencies: [...cross.values()].sort((a, b) => b.weight - a.weight),
+    crossForeignKeys,
     ambiguous: [...g.ambiguous].sort(),
     moduleOfType,
   };
