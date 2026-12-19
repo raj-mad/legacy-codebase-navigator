@@ -1,9 +1,10 @@
 import type { Analyzer } from "./analyzer.js";
 import type { Language } from "../types.js";
 import { javaAnalyzer } from "./java.js";
+import { rustAnalyzer } from "./rust.js";
 import { sqlAnalyzer, SQL_EXTENSIONS } from "./sql/index.js";
 
-export const analyzers: Analyzer[] = [javaAnalyzer, sqlAnalyzer];
+export const analyzers: Analyzer[] = [javaAnalyzer, rustAnalyzer, sqlAnalyzer];
 
 /** Extensions we count for the language summary even without an analyzer. */
 export const extensionLanguages: Record<string, Language> = {
