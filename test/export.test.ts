@@ -10,7 +10,7 @@ import { exportPack, toCsv } from "../src/export/pack.js";
 import { buildStories, renderStories } from "../src/generate/stories.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const shop = path.join(here, "..", "examples", "legacy-shop");
+const shop = path.join(here, "fixtures", "legacy-shop");
 
 /** A throwaway copy of the example so exports never touch the repo. */
 async function copyShop(): Promise<string> {

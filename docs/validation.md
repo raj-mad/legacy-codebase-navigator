@@ -29,9 +29,9 @@ Each became a fixture and a test (`test/fixtures/java-realworld`).
 - The SQL schema files under `src/main/resources/db` are not read (roadmap item 3).
 - The HTML templates and their link to controllers are not read.
 
-## examples/legacy-shop
+## test/fixtures/legacy-shop
 
-A hand-written retail monolith with shared database tables, a table written from two areas, stored procedures, JMS, direct service calls and a reporting job that reads everything. See `examples/legacy-shop/ARCHITECTURE.md` for the full report.
+A hand-written retail monolith with shared database tables, a table written from two areas, stored procedures, JMS, direct service calls and a reporting job that reads everything. See `test/fixtures/legacy-shop/ARCHITECTURE.md` for the full report.
 
 Running it exposed two more problems, fixed with tests:
 

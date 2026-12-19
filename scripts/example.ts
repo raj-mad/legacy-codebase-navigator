@@ -4,7 +4,7 @@ import { scanCodebase } from "../src/scan/scan.js";
 import { renderArchitecture } from "../src/generate/architecture.js";
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const exampleDir = path.join(root, "examples", "legacy-shop");
+export const exampleDir = path.join(root, "test", "fixtures", "legacy-shop");
 export const START = "<!-- architecture-example:start -->";
 export const END = "<!-- architecture-example:end -->";
 
@@ -33,7 +33,7 @@ export async function buildExample(): Promise<{ report: string; readmeBlock: str
     "",
     section(report, "Suggested migration order"),
     "",
-    "The full report, with data ownership and communication suggestions, is in [`examples/legacy-shop/ARCHITECTURE.md`](examples/legacy-shop/ARCHITECTURE.md).",
+    "The full report, with data ownership and communication suggestions, is in [`test/fixtures/legacy-shop/ARCHITECTURE.md`](test/fixtures/legacy-shop/ARCHITECTURE.md).",
     END,
   ].join("\n");
   return { report, readmeBlock };
