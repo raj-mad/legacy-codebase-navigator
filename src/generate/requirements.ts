@@ -51,6 +51,17 @@ export function renderBoundaries(model: CodebaseModel): string {
     }
     out.push("");
 
+    if (analysis.sharedTypes.length) {
+      out.push("## Shared base types", "");
+      out.push(
+        "Types extended or implemented by many others. Their inheritance links were ignored when grouping, so they do not glue modules together. Each module will need its own copy or a small shared library.",
+        "",
+      );
+      for (const t of analysis.sharedTypes)
+        out.push(`- \`${t.name}\`: ${t.dependents} subtypes in ${t.modules.join(", ") || "no module"}`);
+      out.push("");
+    }
+
     out.push("## Dependencies between modules", "");
     if (analysis.crossDependencies.length) {
       for (const d of analysis.crossDependencies)

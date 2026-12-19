@@ -1,0 +1,34 @@
+# Validation on real codebases
+
+Results of running the scanner on public projects, compared with what a reader of the source can verify. Re-run these after analyzer changes.
+
+## spring-petclinic
+
+Source: https://github.com/spring-projects/spring-petclinic, commit `3be767b`. 30 main-source Java files after skipping tests. Scan time about 0.2 seconds.
+
+| Check | Expected from the source | Result |
+|---|---|---|
+| HTTP endpoints | 17 method-level mappings (grep finds 19 annotation lines, including a class-level mapping and one comment) | 17 found, with correct composed paths such as `/owners/{ownerId}/pets/new` |
+| JPA entities and tables | 6: owners, pets, types, visits, specialties, vets | 6 found with the right table names |
+| JPQL query in `PetTypeRepository` | Reads table `types` | Reported as `types` (reported as the entity name `PetType` before the entity resolution fix) |
+| Messaging | None | None |
+| Module boundaries | Owners and vets are separate business areas, as in the hand-split spring-petclinic-microservices project | `owner`, `vet` and `system` |
+
+### Problems the first run exposed
+
+Each became a fixture and a test (`test/fixtures/java-realworld`).
+
+1. Test classes were scanned and landed inside modules. Test sources are now skipped by default.
+2. Module names were wrong for deep package prefixes (`samples`). The shared prefix is now removed.
+3. A JPQL entity name was reported as a table. It is now resolved to the entity's table.
+4. `BaseEntity`, `NamedEntity` and `Person` merged owners and vets into one module. Shared base types no longer link groups.
+
+### Still wrong or missing
+
+- `Person` has only two subtypes, so `Owner -> Person` remains and is reported as a dependency from `owner` to `vet`.
+- The SQL schema files under `src/main/resources/db` are not read (roadmap item 3).
+- The HTML templates and their link to controllers are not read.
+
+## Other codebases
+
+Not yet run: spring-petclinic-microservices, jpetstore-6 (MyBatis XML, a known gap) and a large Spring monolith to check speed and noise.
