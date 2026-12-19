@@ -1,17 +1,56 @@
 # Legacy Codebase Navigator
 
 [![CI](https://github.com/raj-mad/legacy-codebase-navigator/actions/workflows/ci.yml/badge.svg)](https://github.com/raj-mad/legacy-codebase-navigator/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/legacy-codebase-navigator)](https://www.npmjs.com/package/legacy-codebase-navigator)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Node 20+](https://img.shields.io/badge/node-%3E%3D20-brightgreen)
 
-An open-source MCP server and skill that reads a legacy codebase, maps its APIs, data access and messaging, and drafts requirements and stories for re-platforming it into microservices.
+**Point an AI assistant at a legacy Java monolith. Get a map of what it does, a suggested microservice split, and the requirements and stories to build it, every finding tied to a source line.**
 
-Status: early scaffold. Java (Spring style) is analyzed with a tree-sitter parser. Other languages are counted but not analyzed yet.
+An open-source [MCP](https://modelcontextprotocol.io) server and skill. The server reads the code and answers structured questions. The skill carries the method for turning those answers into something a team can build from.
 
-## Why both an MCP server and a skill
+## What you get
 
-- The **MCP server** does the mechanical work: walk a large repo, index it, and answer structured questions with source citations. It works in any MCP client (Claude, Codex, and others).
-- The **skill** carries the method: how to use the index, read the code behind it, and turn findings into requirements and stories.
+- **A map of the code.** HTTP endpoints, JPA entities, embedded SQL, stored procedure calls and messaging (JMS, Kafka, RabbitMQ, SQS), each with a `file:line` citation.
+- **Boundaries based on real coupling.** Types and tables are clustered by dependencies and shared tables, not by package folders. Shared tables, shared base classes and messaging seams are reported.
+- **Architecture diagrams.** Mermaid diagrams of the current structure and a suggested target architecture, with suggested table owners, communication patterns and a migration order. See the example below.
+- **Requirements and stories.** Drafts with citations and acceptance criteria skeletons. Stories export as a Jira CSV, requirements as Markdown for Confluence or Word.
+- **A pull request ready to review.** One tool writes all of it into `docs/modernization` of the analyzed repo on a local branch. It never pushes, so you decide what to publish.
 
-A skill alone struggles on very large repos. An MCP server alone produces drafts without the reasoning around them. Together they cover both.
+It is static analysis. It tells you what the code shows and proposes the obvious next move. Business rules still need a person reading the handlers, and the skill guides that part.
+
+## Quick start
+
+You need Node 20 or newer. Nothing else is installed, and no native build runs.
+
+**Claude Code**
+
+```bash
+claude mcp add legacy-codebase-navigator -- npx -y legacy-codebase-navigator
+```
+
+**Claude Desktop and other MCP clients** (add to the client's MCP config)
+
+```json
+{
+  "mcpServers": {
+    "legacy-codebase-navigator": {
+      "command": "npx",
+      "args": ["-y", "legacy-codebase-navigator"]
+    }
+  }
+}
+```
+
+To enable the guided workflow, copy [`skills/legacy-codebase-navigator`](skills/legacy-codebase-navigator) into your client's skills directory.
+
+**Try it**
+
+> Scan C:\path\to\monolith with legacy-codebase-navigator. Propose service boundaries, draw the current and target architecture, then export the modernization pack on a new branch.
+
+The scan writes a cache to `.navigator/model.json` inside the scanned folder, and the export writes to `docs/modernization`. Scan a clone if you do not want either in your working copy. Test sources (`src/test`) are skipped unless you pass `include_tests`.
+
+No codebase handy? Use the bundled example: clone this repo and scan `examples/legacy-shop`.
 
 ## Tools
 
@@ -220,35 +259,46 @@ Least entangled first, scored as two points per module it depends on plus one pe
 The full report, with data ownership and communication suggestions, is in [`examples/legacy-shop/ARCHITECTURE.md`](examples/legacy-shop/ARCHITECTURE.md).
 <!-- architecture-example:end -->
 
-## Install
+## How it works
+
+```
+scan_codebase -> walk files -> analyzer per language -> CodebaseModel (.navigator/model.json)
+                                                             |
+         list_endpoints / map_data_access / map_messaging <--+--> propose_service_boundaries
+                                                             |
+              generate_architecture / generate_requirements / generate_stories
+                                                             |
+                                                  export_modernization_pack
+```
+
+A skill alone struggles on very large repos, and a server alone produces drafts without the reasoning around them. Together they cover both. See [docs/architecture.md](docs/architecture.md) for the model, the clustering rules and the roadmap, and [docs/validation.md](docs/validation.md) for results on real code, including what went wrong.
+
+## Languages and limits
+
+| Area | Status |
+|---|---|
+| Java: Spring MVC, JPA, JDBC, JMS, Kafka, RabbitMQ, SQS | Analyzed with a tree-sitter parser |
+| C#, TypeScript, JavaScript, Go, Rust, Python | Files are counted. Analyzers are planned |
+| SQL schema files and stored procedure bodies | Not read yet. Planned |
+| XML wiring, MyBatis mappers | Not read |
+
+Dependencies between classes are matched by simple class name, and method-level calls are not recorded. Table ownership and target architecture are rule-based suggestions for a design discussion, not decisions. The [validation notes](docs/validation.md) list known misses.
+
+## Develop
 
 ```bash
 git clone https://github.com/raj-mad/legacy-codebase-navigator.git
 cd legacy-codebase-navigator
 npm install
+npm run dev     # run the server from source over stdio
 npm run build
+npm test        # fixture-based tests
 ```
 
-Add to an MCP client config:
-
-```json
-{
-  "mcpServers": {
-    "legacy-codebase-navigator": {
-      "command": "node",
-      "args": ["/absolute/path/to/legacy-codebase-navigator/dist/index.js"]
-    }
-  }
-}
-```
-
-Copy `skills/legacy-codebase-navigator` into your client's skills directory to enable the workflow.
-
-## Develop
+To run your local build in a client, point it at `node /absolute/path/to/legacy-codebase-navigator/dist/index.js`. To try the server interactively, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector):
 
 ```bash
-npm run dev     # run the server from source over stdio
-npm test        # fixture-based tests
+npx @modelcontextprotocol/inspector node dist/index.js
 ```
 
 ## Adding a language
@@ -259,8 +309,10 @@ npm test        # fixture-based tests
 
 `analyze` may be async, so parser-backed analyzers can load a grammar on first use. Grammar files live in `grammars/` (see `grammars/README.md`).
 
-See `docs/architecture.md` for the model and roadmap.
+## Contributing
+
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), which lists good first issues such as new language analyzers.
 
 ## License
 
-MIT
+[MIT](LICENSE)
