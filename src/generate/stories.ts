@@ -1,22 +1,26 @@
 import type { CodebaseModel } from "../types.js";
 import { cite, groupByModule } from "./modules.js";
 
-export function renderStories(model: CodebaseModel, moduleName?: string): string {
+export interface StoryDraft {
+  title: string;
+  /** Story text and acceptance criteria, one entry per line. */
+  lines: string[];
+}
+
+export interface EpicDraft {
+  module: string;
+  title: string;
+  stories: StoryDraft[];
+}
+
+/** Structured drafts, so the same content can be rendered as markdown or exported as CSV. */
+export function buildStories(model: CodebaseModel, moduleName?: string): EpicDraft[] {
   const mods = [...groupByModule(model).values()].filter(
     (m) => !moduleName || m.name === moduleName,
   );
-  if (!mods.length) return `No findings for module "${moduleName ?? "*"}".`;
-
-  const out: string[] = [
-    "# Draft stories (refine with business context before backlog entry)",
-    "",
-  ];
-  for (const m of mods) {
-    out.push(`## Epic: Re-platform ${m.name} as a Spring Boot microservice`, "");
-    let n = 0;
-    const story = (title: string, lines: string[]) => {
-      out.push(`### S${++n}. ${title}`, ...lines, "");
-    };
+  return mods.map((m) => {
+    const stories: StoryDraft[] = [];
+    const story = (title: string, lines: string[]) => stories.push({ title, lines });
 
     story(`Bootstrap the ${m.name} service`, [
       "As a platform engineer, I want a Spring Boot skeleton with CI, config and health checks so that the module can be built and deployed independently.",
@@ -48,6 +52,21 @@ export function renderStories(model: CodebaseModel, moduleName?: string): string
         `- Source: ${cite(x.ref)}. TODO: capture message schema, ordering and retry expectations.`,
       ]);
     }
+    return { module: m.name, title: `Re-platform ${m.name} as a Spring Boot microservice`, stories };
+  });
+}
+
+export function renderStories(model: CodebaseModel, moduleName?: string): string {
+  const epics = buildStories(model, moduleName);
+  if (!epics.length) return `No findings for module "${moduleName ?? "*"}".`;
+
+  const out: string[] = [
+    "# Draft stories (refine with business context before backlog entry)",
+    "",
+  ];
+  for (const e of epics) {
+    out.push(`## Epic: ${e.title}`, "");
+    e.stories.forEach((s, i) => out.push(`### S${i + 1}. ${s.title}`, ...s.lines, ""));
   }
   return out.join("\n");
 }

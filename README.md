@@ -23,6 +23,7 @@ A skill alone struggles on very large repos. An MCP server alone produces drafts
 | `map_messaging` | JMS, Kafka, RabbitMQ, SQS consumers and producers |
 | `propose_service_boundaries` | Candidate modules clustered by type dependencies and shared tables, with shared tables and messaging seams |
 | `generate_architecture` | Mermaid diagrams of the current structure and a suggested target architecture, with data ownership, communication and migration order suggestions |
+| `export_modernization_pack` | Write the architecture, requirements, stories and a Jira CSV into the codebase under `docs/modernization`, optionally on a local branch ready for a pull request |
 | `generate_requirements` | Draft requirements with citations |
 | `generate_stories` | Draft stories with acceptance criteria skeletons |
 
