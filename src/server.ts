@@ -107,7 +107,8 @@ export function createServer(): McpServer {
     "propose_service_boundaries",
     {
       title: "Propose service boundaries",
-      description: "Group findings into candidate microservice modules (heuristic, by package folder).",
+      description:
+        "Group findings into candidate microservice modules by real coupling: type dependencies and shared tables. Reports shared tables, cross-module dependencies and messaging seams.",
       inputSchema: { path: pathArg },
     },
     async ({ path }) => {

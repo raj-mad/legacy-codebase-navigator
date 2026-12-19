@@ -3,10 +3,10 @@ import { Language, Parser } from "web-tree-sitter";
 import type { Node } from "web-tree-sitter";
 import type { Analyzer } from "./analyzer.js";
 import type { ModelBuilder } from "../model.js";
-import type { Component } from "../types.js";
+import type { Component, DependencyKind } from "../types.js";
 
 // Java analyzer for Spring-style code, built on a tree-sitter syntax tree.
-// Known gaps: XML-configured wiring, MyBatis mapper XML, call graph edges.
+// Known gaps: XML-configured wiring and MyBatis mapper XML.
 
 const CLASS_ANNOTATIONS: Record<string, Component["kind"]> = {
   RestController: "controller",
@@ -158,6 +158,13 @@ function collectConstants(root: Node): Constants {
   return consts;
 }
 
+/** Type names mentioned in a type expression. Names inside type arguments are flagged. */
+function typeRefs(n: Node, inArgs = false): { name: string; generic: boolean }[] {
+  if (n.type === "type_identifier") return [{ name: n.text, generic: inArgs }];
+  const here = inArgs || n.type === "type_arguments";
+  return n.namedChildren.flatMap((c) => typeRefs(c, here));
+}
+
 const SQL_SHAPES: { re: RegExp; op: "read" | "write" }[] = [
   { re: /\bSELECT\b[\s\S]*\bFROM\s+[A-Za-z_]/i, op: "read" },
   { re: /\bINSERT\s+INTO\s+[A-Za-z_]/i, op: "write" },
@@ -169,6 +176,8 @@ const SQL_SHAPES: { re: RegExp; op: "read" | "write" }[] = [
 const SQL_KEYWORDS = new Set(["select", "set", "values", "where", "dual"]);
 
 class FileAnalysis {
+  private owner: string | undefined;
+
   constructor(
     private file: string,
     private b: ModelBuilder,
@@ -179,11 +188,61 @@ class FileAnalysis {
     return { file: this.file, line: line(n) };
   }
 
+  private depend(kind: DependencyKind, typeExpr: Node | null | undefined, at: Node = typeExpr as Node): void {
+    if (!this.owner || !typeExpr) return;
+    for (const r of typeRefs(typeExpr)) {
+      this.b.dependency({
+        from: this.owner,
+        to: r.name,
+        kind: r.generic ? "generic" : kind,
+        ref: this.ref(at),
+      });
+    }
+  }
+
+  private visitReferences(node: Node): void {
+    switch (node.type) {
+      case "field_declaration":
+        this.depend("field", node.childForFieldName("type"));
+        break;
+      case "local_variable_declaration":
+        this.depend("local", node.childForFieldName("type"));
+        break;
+      case "object_creation_expression":
+        this.depend("creates", node.childForFieldName("type"));
+        break;
+      case "constructor_declaration":
+        for (const p of node.childForFieldName("parameters")?.namedChildren ?? []) {
+          this.depend("constructor", p.childForFieldName("type"), p);
+        }
+        break;
+      case "method_declaration":
+        this.depend("signature", node.childForFieldName("type"));
+        for (const p of node.childForFieldName("parameters")?.namedChildren ?? []) {
+          this.depend("signature", p.childForFieldName("type"), p);
+        }
+        break;
+      case "method_invocation": {
+        const obj = node.childForFieldName("object");
+        if (obj?.type === "identifier" && /^[A-Z]/.test(obj.text)) {
+          this.b.dependency({
+            from: this.owner ?? "",
+            to: obj.text,
+            kind: "static-call",
+            ref: this.ref(node),
+          });
+        }
+        break;
+      }
+    }
+  }
+
   visit(node: Node, classStack: string[], base: string): void {
     if (TYPE_DECLARATIONS.has(node.type)) {
       this.visitType(node, classStack);
       return;
     }
+    this.visitReferences(node);
     if (node.type === "method_declaration") {
       this.visitMethod(node, classStack, base);
     }
@@ -204,6 +263,8 @@ class FileAnalysis {
     const stack = [...outer, simple];
     const qualified = stack.join(".");
     const anns = annotationsOf(node);
+    const outerOwner = this.owner;
+    const typeId = this.b.id("type");
 
     let kind: Component["kind"] | undefined;
     let table: string | undefined;
@@ -214,12 +275,14 @@ class FileAnalysis {
       if (a.name === "RequestMapping") {
         classBase = argStrings(a, ["value", "path"], this.consts)[0] ?? "";
       }
-      this.commonAnnotation(a);
     }
 
+    this.owner = typeId;
+    let componentId: string | undefined;
     if (kind) {
+      componentId = this.b.id("cmp");
       this.b.components.push({
-        id: this.b.id("cmp"),
+        id: componentId,
         name: qualified,
         kind,
         language: "java",
@@ -231,14 +294,39 @@ class FileAnalysis {
           kind: "jpa-entity",
           target: table ?? simple,
           operation: "unknown",
+          owner: typeId,
           ref: this.ref(node),
         });
       }
     }
 
+    for (const a of anns) this.commonAnnotation(a);
+
+    this.b.types.push({
+      id: typeId,
+      name: qualified,
+      ref: this.ref(node),
+      componentId,
+    });
+    if (outerOwner) {
+      this.b.dependency({
+        from: outerOwner,
+        to: simple,
+        toId: typeId,
+        kind: "contains",
+        ref: this.ref(node),
+      });
+    }
+    for (const c of node.namedChildren) {
+      if (c.type === "superclass") this.depend("extends", c);
+      else if (c.type === "super_interfaces") this.depend("implements", c);
+      else if (c.type === "extends_interfaces") this.depend("extends", c);
+    }
+
     const body = node.childForFieldName("body");
     // Annotations on the type are handled above, so only walk the body.
     for (const c of body?.namedChildren ?? []) this.visit(c, stack, classBase);
+    this.owner = outerOwner;
   }
 
   private visitMethod(node: Node, classStack: string[], base: string): void {
@@ -258,6 +346,7 @@ class FileAnalysis {
             path: joinPath(base, p),
             handler: name,
             controller,
+            owner: this.owner,
             ref: this.ref(a.node),
           });
         }
@@ -283,6 +372,7 @@ class FileAnalysis {
           role: "consumer",
           technology: LISTENERS[a.name],
           destination: dest,
+          owner: this.owner,
           ref: this.ref(a.node),
         });
       }
@@ -295,6 +385,7 @@ class FileAnalysis {
           kind: "stored-procedure",
           target: proc,
           operation: "call",
+          owner: this.owner,
           ref: this.ref(a.node),
         });
       }
@@ -311,6 +402,7 @@ class FileAnalysis {
         kind: "stored-procedure",
         target: first,
         operation: "call",
+        owner: this.owner,
         ref: this.ref(node),
       });
       return;
@@ -323,6 +415,7 @@ class FileAnalysis {
         role: "producer",
         technology: tech === "rabbit" ? "rabbitmq" : tech,
         destination: first,
+        owner: this.owner,
         ref: this.ref(node),
       });
     }
@@ -338,6 +431,7 @@ class FileAnalysis {
         kind: "stored-procedure",
         target: call,
         operation: "call",
+        owner: this.owner,
         ref: this.ref(node),
       });
       return;
@@ -355,6 +449,7 @@ class FileAnalysis {
         kind: "sql",
         target: table,
         operation: shape.op,
+        owner: this.owner,
         ref: this.ref(node),
       });
     }
