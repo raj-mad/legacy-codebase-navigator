@@ -47,6 +47,16 @@ Adding the SQL files showed two things the Java alone hid: `sp_credit_check` rea
 
 Remaining judgment calls in this example: the report job is proposed as its own service because it reads four other modules. It may be better replaced by a data warehouse or read models. The report says what it reads. It does not decide.
 
+## Rust: realworld-axum-sqlx
+
+A 12 file axum and sqlx API with four SQL migrations. The scan found 19 routes, each with its full `/api/...` path as written in the `.route(...)` calls. The list was checked against the source by eye, not diffed one by one. The first run showed three problems, fixed with tests:
+
+1. Names defined by `WITH inserted AS (INSERT ...)` were reported as tables (`inserted_article`, `deleted_comment`, and so on).
+2. Every table in a statement got one operation, so the table inside a WITH insert showed as read only.
+3. A quoted table, `from "user"`, was missed.
+
+After the fixes the tables match the migrations. The grouping puts articles, comments and follows apart from the shared `http` module, which is a fair split for a small app and shows the coupling to the shared API types. It was run once, on one project, and the Rust analyzer has not been tried on a large workspace with several crates. Tuple-style router builders and routes added in macros are not followed.
+
 ## Other codebases
 
 Stored procedure parsing has only been run on hand-written fixtures for Oracle, DB2, PostgreSQL and MySQL, not on a real Oracle or DB2 code base. Not yet run: spring-petclinic-microservices, jpetstore-6 (MyBatis XML, a known gap) and a large Spring monolith to check speed and noise.

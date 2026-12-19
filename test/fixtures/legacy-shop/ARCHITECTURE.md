@@ -73,6 +73,7 @@ flowchart LR
   n_customer_other -->|"call"| t_p_sp_credit_check
   n_inventory_other -->|"read"| t_stock_items
   n_inventory_other -->|"call"| t_p_sp_reserve_stock
+  n_inventory_other -->|"write"| t_stock_items
   n_inventory_other -->|"read"| t_order_lines
   n_inventory_ent -->|"mapping"| t_stock_items
   n_order_ent -->|"mapping"| t_orders

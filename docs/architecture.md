@@ -31,6 +31,19 @@ SQL detection requires a statement shape (`SELECT ... FROM`, `INSERT INTO`, `UPD
 
 The grammar is a WebAssembly file so that `npm install` never needs a native toolchain and the server runs the same way under `npx` on any platform.
 
+## Rust analyzer
+
+`src/analyzers/rust.ts` uses the same approach with the vendored `grammars/tree-sitter-rust.wasm`. Rust has no classes, so the model maps like this:
+
+- A struct, enum, trait or union is a type. Derives (`FromRow`, `Queryable`, `Insertable`, `DeriveEntityModel`) or a `table_name` attribute make it an entity and record the table. Name suffixes (`Service`, `Repository`, `Controller`) set the component kind.
+- Free functions have no owner, so each file gets a pseudo type named after its folder and stem (`orders::handlers`). This keeps a handler with its own folder even when another file registers the route. `impl` blocks use the type they implement, and `impl Trait for T` records an `implements` link.
+- Route registration can sit far from the handler. Routes are created after all files are read, so `.service(handler)`, `.route("/p", get(handler))` and rocket `.mount` resolve the handler to the file that defines it.
+- Messaging is only searched in files that mention the matching crate (`rdkafka`, `lapin`, `async_nats`, `aws_sdk_sqs`, `redis`).
+- Module paths such as `orders::create` are not dependencies. Only type paths (`Order::new`) are. The module graph comes from structs, fields, signatures and `impl` blocks.
+- Diesel `table!` and `joinable!` macros become schema tables and foreign keys, and merge with SQL migrations by table name.
+
+SQL string detection moved to `src/analyzers/sqltext.ts` and is shared with Java. Each table takes the operation of the keyword before it, so an `INSERT` inside a `WITH` is a write and names defined by `WITH` are not tables. When a type is pulled equally toward two groups, clustering now uses the folder it lives in as a tie-break (`TIE_TOLERANCE`).
+
 ## Service boundaries
 
 `src/generate/graph.ts` builds a graph and clusters it:
@@ -112,5 +125,5 @@ See `docs/validation.md` for results on real codebases.
 1. Tree-sitter parsing for Java (done).
 2. Dependency graph and shared-table analysis to drive boundary proposals (done).
 3. Stored procedure and DB schema ingestion (Oracle, DB2, PostgreSQL, MySQL) (done).
-4. Analyzers for C#, TypeScript/JavaScript, Go, Rust, Python.
+4. Analyzers for Rust (done), then C#, TypeScript/JavaScript, Go, Python.
 5. Export formats (Markdown files, Jira CSV).

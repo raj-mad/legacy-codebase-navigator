@@ -173,6 +173,7 @@ flowchart LR
   n_customer_other -->|"call"| t_p_sp_credit_check
   n_inventory_other -->|"read"| t_stock_items
   n_inventory_other -->|"call"| t_p_sp_reserve_stock
+  n_inventory_other -->|"write"| t_stock_items
   n_inventory_other -->|"read"| t_order_lines
   n_inventory_ent -->|"mapping"| t_stock_items
   n_order_ent -->|"mapping"| t_orders
@@ -325,9 +326,12 @@ A skill alone struggles on very large repos, and a server alone produces drafts 
 | Area | Status |
 |---|---|
 | Java: Spring MVC, JPA, JDBC, JMS, Kafka, RabbitMQ, SQS | Analyzed with a tree-sitter parser |
-| C#, TypeScript, JavaScript, Go, Rust, Python | Files are counted. Analyzers are planned |
+| Rust: actix-web, axum, rocket, sqlx, diesel, sea-orm, Kafka, RabbitMQ, NATS, SQS, Redis | Analyzed with a tree-sitter parser. See the Rust notes below |
+| C#, TypeScript, JavaScript, Go, Python | Files are counted. Analyzers are planned |
 | SQL files: Oracle, DB2, PostgreSQL, MySQL | Tables, keys, indexes, and what stored procedures, views and triggers read and write. SQL built at run time is flagged, not followed |
 | XML wiring, MyBatis mappers | Not read |
+
+Rust notes: a module is a folder, so `src/orders/` becomes `orders`. Free functions belong to their file, so a handler in `orders/handlers.rs` is grouped with the rest of `orders` even when `main.rs` registers it. Routes come from attributes (`#[get("/x")]`), `.route(...)`, `web::scope`, `web::resource`, `.nest`, and rocket `.mount`. SQL is found in strings and in `sqlx::query!` style macros, diesel tables from `schema::table`, and entities from `table_name` attributes. Diesel `table!` and `joinable!` blocks are read as a schema. Code under `#[cfg(test)]`, `#[test]`, `tests/` and `benches/` is skipped.
 
 Dependencies between classes are matched by simple class name, and method-level calls are not recorded. Table ownership and target architecture are rule-based suggestions for a design discussion, not decisions. The [validation notes](docs/validation.md) list known misses.
 

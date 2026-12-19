@@ -21,6 +21,12 @@ export class ModelBuilder {
   dependencies: Dependency[] = [];
   schemaTables: SchemaTable[] = [];
   routines: Routine[] = [];
+  /** Functions seen so far, by name, so a route registered in one file can find its handler in another. */
+  functions: { name: string; owner?: string; file: string }[] = [];
+  /** Endpoints declared by an attribute on their handler, by handler name. A scope or mount elsewhere can add a prefix. */
+  attributeEndpoints: Endpoint[] = [];
+  /** Work that needs every file to have been read first. Runs once, at the start of build. */
+  deferred: (() => void)[] = [];
   private depKeys = new Set<string>();
   private counter = 0;
 
@@ -86,6 +92,8 @@ export class ModelBuilder {
     fileCount: number,
     languages: Record<string, number>,
   ): CodebaseModel {
+    for (const run of this.deferred) run();
+    this.deferred = [];
     return {
       modelVersion: MODEL_VERSION,
       root,

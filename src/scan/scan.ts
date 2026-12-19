@@ -11,7 +11,7 @@ export interface ScanOptions {
   includeTests?: boolean;
 }
 
-const TEST_PATH = /(^|\/)src\/(test|testFixtures|integrationTest|it)\//;
+const TEST_PATH = /(^|\/)src\/(test|testFixtures|integrationTest|it)\/|(^|\/)(tests|benches)\/.+\.rs$/;
 
 export async function scanCodebase(
   rootInput: string,

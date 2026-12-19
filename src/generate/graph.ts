@@ -20,6 +20,8 @@ const DEPENDENCY_WEIGHT: Record<DependencyKind, number> = {
   local: 0.5,
 };
 
+// Pulls closer than this count as equal when a type chooses between groups, and its folder decides.
+const TIE_TOLERANCE = 0.5;
 const TABLE_WEIGHT = { write: 3, call: 2, unknown: 3, read: 1 } as const;
 
 export interface BoundaryModule {
@@ -104,7 +106,12 @@ function addEdge(adj: Adj, a: number, b: number, w: number): void {
 }
 
 /** Deterministic Louvain. Returns a community index per node. */
-export function louvain(n: number, edges: [number, number, number][]): number[] {
+export function louvain(
+  n: number,
+  edges: [number, number, number][],
+  /** Breaks exact ties between communities at the first level. Higher wins. */
+  affinity?: (node: number, community: number, comm: number[]) => number,
+): number[] {
   let adj: Adj = Array.from({ length: n }, () => new Map());
   for (const [a, b, w] of edges) {
     if (a === b) addEdge(adj, a, a, 2 * w);
@@ -137,9 +144,10 @@ export function louvain(n: number, edges: [number, number, number][]): number[] 
         let bestGain = gain(ci);
         for (const c of [...toComm.keys()].sort((a, b) => a - b)) {
           const g = gain(c);
-          if (g > bestGain + 1e-12) {
+          const tie = Math.abs(g - bestGain) <= TIE_TOLERANCE;
+          if (g > bestGain + 1e-12 || (tie && level === 0 && affinity && affinity(i, c, comm) > affinity(i, best, comm))) {
             best = c;
-            bestGain = g;
+            bestGain = Math.max(g, bestGain);
           }
         }
         tot[best] += k[i];
@@ -374,7 +382,15 @@ export function analyzeBoundaries(model: CodebaseModel): BoundaryAnalysis {
     const i = d.kind === "jpa-entity" && d.owner ? g.typeIndex.get(d.owner) : undefined;
     if (i !== undefined) entityNodes.add(i);
   }
-  const comm = mergeWeakSplits(louvain(g.nodeCount, g.edges), g.edges, {
+  // When a type is pulled equally toward two groups, the one that already holds more of its folder wins.
+  const nodeDir = types.map((t) => dirOf(t.ref.file));
+  const sameFolder = (node: number, community: number, comm: number[]) => {
+    if (node >= nodeDir.length) return 0;
+    let n = 0;
+    for (let j = 0; j < nodeDir.length; j++) if (j !== node && comm[j] === community && nodeDir[j] === nodeDir[node]) n++;
+    return n;
+  };
+  const comm = mergeWeakSplits(louvain(g.nodeCount, g.edges, sameFolder), g.edges, {
     tableNodes: new Set(g.tableIndex.values()),
     entityNodes,
   });

@@ -1,6 +1,8 @@
 /** Directory segments below src/main/java (or the first "java" folder). */
 function packageParts(file: string): string[] {
-  const parts = file.split("/").slice(0, -1);
+  let parts = file.split("/").slice(0, -1);
+  // Rust crates keep code under src/, which says nothing about the module.
+  if (file.endsWith(".rs")) parts = parts.filter((p) => p !== "src");
   const javaIdx = parts.indexOf("java");
   return javaIdx >= 0 ? parts.slice(javaIdx + 1) : parts;
 }

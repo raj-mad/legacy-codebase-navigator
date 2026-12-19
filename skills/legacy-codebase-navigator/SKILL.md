@@ -1,6 +1,6 @@
 ---
 name: legacy-codebase-navigator
-description: Analyze a legacy monolith (Java/Spring first, other languages planned) and turn it into microservice requirements and user stories. Use when asked to understand, map, document or re-platform a legacy codebase, find its APIs, data access, stored procedures or messaging, or write migration requirements and stories. Works best with the legacy-codebase-navigator MCP server connected.
+description: Analyze a legacy monolith (Java/Spring and Rust, other languages planned) and turn it into microservice requirements and user stories. Use when asked to understand, map, document or re-platform a legacy codebase, find its APIs, data access, stored procedures or messaging, or write migration requirements and stories. Works best with the legacy-codebase-navigator MCP server connected.
 ---
 
 # Legacy Codebase Navigator
@@ -22,7 +22,7 @@ The MCP server indexes the code. You supply the judgment: reading the code, find
 
 - Cite `file:line` for every requirement. Do not state behavior you have not seen in code.
 - Mark gaps explicitly (for example "unknown: retry policy"). Never guess.
-- Treat the scanner as a starting index. The Java analyzer parses code with tree-sitter, so multi-line annotations, SQL text blocks and inner classes are covered. It still misses XML-configured wiring, MyBatis mapper XML and method-level calls. SQL files are read as text for tables, keys and routine bodies, but SQL built at run time is only flagged. Dependencies are matched by simple class name. Search the code directly when something looks missing.
+- Treat the scanner as a starting index. The Java analyzer parses code with tree-sitter, so multi-line annotations, SQL text blocks and inner classes are covered. It still misses XML-configured wiring, MyBatis mapper XML and method-level calls. The Rust analyzer follows routes, SQL strings, diesel tables and messaging crates, but not trait objects or macros that build routes. SQL files are read as text for tables, keys and routine bodies, but SQL built at run time is only flagged. Dependencies are matched by simple class name. Search the code directly when something looks missing.
 - Prefer stories that preserve existing behavior first. Redesign is a separate decision for the user.
 - Call out direct database sharing and stored procedures as migration risks.
 

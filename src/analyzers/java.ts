@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { Language, Parser } from "web-tree-sitter";
 import type { Node } from "web-tree-sitter";
 import type { Analyzer } from "./analyzer.js";
+import { sqlAccesses } from "./sqltext.js";
 import type { ModelBuilder } from "../model.js";
 import type { Component, DependencyKind } from "../types.js";
 
@@ -169,16 +170,6 @@ function typeRefs(n: Node, inArgs = false): { name: string; generic: boolean }[]
   const here = inArgs || n.type === "type_arguments";
   return n.namedChildren.flatMap((c) => typeRefs(c, here));
 }
-
-const SQL_SHAPES: { re: RegExp; op: "read" | "write" }[] = [
-  { re: /\bSELECT\b[\s\S]*\bFROM\s+[A-Za-z_]/i, op: "read" },
-  { re: /\bINSERT\s+INTO\s+[A-Za-z_]/i, op: "write" },
-  { re: /\bUPDATE\s+[A-Za-z_][\w.$]*\s+SET\b/i, op: "write" },
-  { re: /\bDELETE\s+FROM\s+[A-Za-z_]/i, op: "write" },
-  { re: /\bMERGE\s+INTO\s+[A-Za-z_]/i, op: "write" },
-];
-
-const SQL_KEYWORDS = new Set(["select", "set", "values", "where", "dual"]);
 
 class FileAnalysis {
   private owner: string | undefined;
@@ -441,33 +432,12 @@ class FileAnalysis {
   }
 
   private sqlFromString(text: string, node: Node): void {
-    const call =
-      /\{\s*(?:\?\s*=\s*)?call\s+([\w.$]+)/i.exec(text)?.[1] ??
-      /\bCALL\s+([\w.$]+)\s*\(/i.exec(text)?.[1];
-    if (call) {
+    for (const a of sqlAccesses(text)) {
       this.b.dataAccess.push({
         id: this.b.id("data"),
-        kind: "stored-procedure",
-        target: call,
-        operation: "call",
-        owner: this.owner,
-        ref: this.ref(node),
-      });
-      return;
-    }
-    const shape = SQL_SHAPES.find((s) => s.re.test(text));
-    if (!shape) return;
-    const seen = new Set<string>();
-    for (const m of text.matchAll(/\b(?:FROM|JOIN|INTO|UPDATE)\s+([A-Za-z_][\w.$]*)/gi)) {
-      const table = m[1];
-      const key = table.toLowerCase();
-      if (seen.has(key) || SQL_KEYWORDS.has(key)) continue;
-      seen.add(key);
-      this.b.dataAccess.push({
-        id: this.b.id("data"),
-        kind: "sql",
-        target: table,
-        operation: shape.op,
+        kind: a.kind,
+        target: a.target,
+        operation: a.operation,
         owner: this.owner,
         ref: this.ref(node),
       });
