@@ -1,5 +1,5 @@
 import type { CodebaseModel, DependencyKind } from "../types.js";
-import { moduleOf } from "./modules.js";
+import { makeModuleNamer } from "./packages.js";
 
 // Coupling-based clustering. Types and tables are nodes. Dependencies between
 // types and accesses from types to tables are weighted edges. Louvain
@@ -32,6 +32,13 @@ export interface BoundaryModule {
   externalWeight: number;
 }
 
+/** A type with many subtypes and no findings of its own, such as a base entity. */
+export interface SharedType {
+  name: string;
+  dependents: number;
+  modules: string[];
+}
+
 export interface SharedTable {
   table: string;
   owner: string; // module the clustering placed the table in
@@ -59,6 +66,7 @@ export interface BoundaryAnalysis {
   modules: BoundaryModule[];
   sharedTables: SharedTable[];
   seams: Seam[];
+  sharedTypes: SharedType[];
   crossDependencies: CrossDependency[];
   ambiguous: string[]; // type names that matched more than one declaration
   /** Maps a TypeNode id to its module name. */
@@ -195,7 +203,12 @@ interface Graph {
   nodeCount: number;
   edges: [number, number, number][];
   ambiguous: Set<string>;
+  /** Base types whose inheritance edges were left out of the clustering. */
+  hubs: Map<string, Set<string>>; // hub type id -> ids of its subtypes
 }
+
+/** A base type needs at least this many distinct subtypes to count as a hub. */
+export const HUB_MIN_SUBTYPES = 3;
 
 function buildGraph(model: CodebaseModel): Graph {
   const types = model.types ?? [];
@@ -213,6 +226,13 @@ function buildGraph(model: CodebaseModel): Graph {
   }
   const typeById = new Map(types.map((t) => [t.id, t]));
 
+  const owned = new Set<string>();
+  for (const x of [...model.endpoints, ...model.dataAccess, ...model.messaging]) {
+    if (x.owner) owned.add(x.owner);
+  }
+
+  // Resolve every dependency once, then find hubs before weighting edges.
+  const resolved: { d: (typeof model.dependencies)[number]; from: number; target: (typeof types)[number] }[] = [];
   for (const d of model.dependencies ?? []) {
     const from = typeIndex.get(d.from);
     if (from === undefined) continue;
@@ -228,6 +248,25 @@ function buildGraph(model: CodebaseModel): Graph {
       }
     }
     if (!target || target.id === d.from) continue;
+    resolved.push({ d, from, target });
+  }
+
+  // A base class shared by many subtypes (BaseEntity, Person) says little about
+  // which subtypes belong together, so its inheritance edges are not used.
+  const subtypes = new Map<string, Set<string>>();
+  for (const { d, target } of resolved) {
+    if (d.kind !== "extends" && d.kind !== "implements") continue;
+    const set = subtypes.get(target.id) ?? new Set<string>();
+    set.add(d.from);
+    subtypes.set(target.id, set);
+  }
+  const hubs = new Map<string, Set<string>>();
+  for (const [id, set] of subtypes) {
+    if (set.size >= HUB_MIN_SUBTYPES && !owned.has(id)) hubs.set(id, set);
+  }
+
+  for (const { d, from, target } of resolved) {
+    if ((d.kind === "extends" || d.kind === "implements") && hubs.has(target.id)) continue;
     edges.push([from, typeIndex.get(target.id)!, DEPENDENCY_WEIGHT[d.kind]]);
   }
 
@@ -245,7 +284,7 @@ function buildGraph(model: CodebaseModel): Graph {
     const key = (a.kind === "stored-procedure" ? "proc:" : "") + normalizeTable(a.target);
     edges.push([from, tableNode(key), TABLE_WEIGHT[a.operation]]);
   }
-  return { typeIndex, tableIndex, nodeCount, edges, ambiguous };
+  return { typeIndex, tableIndex, nodeCount, edges, ambiguous, hubs };
 }
 
 export function analyzeBoundaries(model: CodebaseModel): BoundaryAnalysis {
@@ -256,12 +295,14 @@ export function analyzeBoundaries(model: CodebaseModel): BoundaryAnalysis {
       modules: [],
       sharedTables: [],
       seams: [],
+      sharedTypes: [],
       crossDependencies: [],
       ambiguous: [],
       moduleOfType: new Map(),
     };
   }
 
+  const moduleOf = makeModuleNamer(types.map((t) => t.ref.file));
   const g = buildGraph(model);
   const comm = mergeWeakSplits(louvain(g.nodeCount, g.edges), g.edges);
   const connected = new Set<number>();
@@ -381,6 +422,13 @@ export function analyzeBoundaries(model: CodebaseModel): BoundaryAnalysis {
     }
   }
 
+  const sharedTypes: SharedType[] = [];
+  for (const [id, subs] of g.hubs) {
+    const mods = [...new Set([...subs].map((t) => moduleOfType.get(t)).filter((m): m is string => !!m))].sort();
+    sharedTypes.push({ name: types[g.typeIndex.get(id)!].name, dependents: subs.size, modules: mods });
+  }
+  sharedTypes.sort((a, b) => b.dependents - a.dependents || a.name.localeCompare(b.name));
+
   const modules: BoundaryModule[] = groups.map((m) => ({
     name: names.get(m.id)!,
     types: m.types.map((i) => typeAt(i).name).sort(),
@@ -428,6 +476,7 @@ export function analyzeBoundaries(model: CodebaseModel): BoundaryAnalysis {
     modules,
     sharedTables,
     seams,
+    sharedTypes,
     crossDependencies: [...cross.values()].sort((a, b) => b.weight - a.weight),
     ambiguous: [...g.ambiguous].sort(),
     moduleOfType,

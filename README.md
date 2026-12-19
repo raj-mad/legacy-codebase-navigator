@@ -17,7 +17,7 @@ A skill alone struggles on very large repos. An MCP server alone produces drafts
 
 | Tool | Purpose |
 |---|---|
-| `scan_codebase` | Build the index and save it to `.navigator/model.json` |
+| `scan_codebase` | Build the index and save it to `.navigator/model.json`. Skips test sources unless `include_tests` is set |
 | `list_endpoints` | HTTP endpoints with handlers and locations |
 | `map_data_access` | Entities, SQL tables, stored procedures |
 | `map_messaging` | JMS, Kafka, RabbitMQ, SQS consumers and producers |
