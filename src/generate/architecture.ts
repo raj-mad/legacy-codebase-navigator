@@ -1,5 +1,5 @@
 import type { CodebaseModel, DataAccess } from "../types.js";
-import { normalizeTable, resolveDependencies, type Seam } from "./graph.js";
+import { normalizeTable, resolveDependencies, type Seam, type CrossForeignKey } from "./graph.js";
 import { boundariesOf, groupByModule } from "./modules.js";
 
 // Architecture report: the current structure found in the code, a proposed
@@ -43,13 +43,15 @@ export interface ArchitectureAnalysis {
   tables: TableOwnership[];
   calls: { from: string; to: string; weight: number; examples: string[] }[];
   seams: Seam[];
+  /** Foreign keys between tables that belong to different modules. */
+  foreignKeys: CrossForeignKey[];
   order: MigrationStep[];
 }
 
 const WRITE_SCORE: Record<DataAccess["operation"], number> = { write: 3, unknown: 3, call: 2, read: 1 };
 
 const opLabel = (d: DataAccess) =>
-  d.operation === "unknown" ? "mapping" : d.operation;
+  (d.operation === "unknown" ? "mapping" : d.operation) + (d.via ? ` (via ${d.via})` : "");
 
 function pattern(kind: TableOwnership["kind"], writes: boolean): string {
   if (writes && kind === "procedure") {
@@ -62,7 +64,7 @@ function pattern(kind: TableOwnership["kind"], writes: boolean): string {
 export function analyzeArchitecture(model: CodebaseModel): ArchitectureAnalysis {
   const boundaries = boundariesOf(model);
   if (!boundaries.graphBased) {
-    return { graphBased: false, modules: [], tables: [], calls: [], seams: [], order: [] };
+    return { graphBased: false, modules: [], tables: [], calls: [], seams: [], foreignKeys: [], order: [] };
   }
   const modules = boundaries.modules.map((m) => m.name);
   const slices = groupByModule(model);
@@ -133,6 +135,7 @@ export function analyzeArchitecture(model: CodebaseModel): ArchitectureAnalysis 
     dependedOnBy.get(to)?.add(from);
   };
   for (const c of boundaries.crossDependencies) link(c.from, c.to);
+  for (const fk of boundaries.crossForeignKeys) link(fk.fromModule, fk.toModule);
   const sharedTouched = new Map<string, string[]>(modules.map((m) => [m, []]));
   for (const t of tables) {
     for (const c of t.consumers) {
@@ -177,6 +180,7 @@ export function analyzeArchitecture(model: CodebaseModel): ArchitectureAnalysis 
     tables,
     calls: boundaries.crossDependencies,
     seams: boundaries.seams,
+    foreignKeys: boundaries.crossForeignKeys,
     order,
   };
 }
@@ -406,6 +410,23 @@ export function renderArchitecture(model: CodebaseModel, view: View = "all"): st
           `| \`${t.table}${t.kind === "procedure" ? "()" : ""}\` | ${t.owner} | ${c.module} | ${c.operations.join(", ")} | ${cell(c.pattern)} | ${c.refs.slice(0, 2).map(cite).join("; ")} |`,
         );
       }
+    }
+    out.push("");
+  }
+
+  if (a.foreignKeys.length) {
+    out.push(
+      "## Foreign keys across services",
+      "",
+      "These keys point from a table in one proposed service to a table in another. They cannot stay as database constraints once the tables live in different databases. Keep the id as a plain column, check it through the owner's API or an event, and let the owner delete or archive in a way the others can follow.",
+      "",
+      "| Table | Key | References | From | To | Defined in |",
+      "|---|---|---|---|---|---|",
+    );
+    for (const fk of a.foreignKeys) {
+      out.push(
+        `| \`${fk.table.toLowerCase()}\` | ${fk.columns.join(", ")} | \`${fk.refTable.toLowerCase()}\` | ${fk.fromModule} | ${fk.toModule} | ${fk.file}:${fk.line} |`,
+      );
     }
     out.push("");
   }

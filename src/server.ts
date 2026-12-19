@@ -6,6 +6,7 @@ import { renderBoundaries, renderRequirements } from "./generate/requirements.js
 import { renderStories } from "./generate/stories.js";
 import { renderArchitecture } from "./generate/architecture.js";
 import { exportPack } from "./export/pack.js";
+import { renderSchema } from "./generate/schema.js";
 import { cite } from "./generate/modules.js";
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
@@ -73,13 +74,14 @@ export function createServer(): McpServer {
     "map_data_access",
     {
       title: "Map data access",
-      description: "List tables, entities and stored procedures the code touches, with read/write/call operations.",
+      description:
+        "List tables, entities and stored procedures the code touches, with read/write/call operations. When SQL files define a called procedure or a queried view, the tables it reads and writes are listed too, marked with via.",
       inputSchema: { path: pathArg },
     },
     async ({ path }) => {
       try {
         const m = await getModel(path);
-        const rows = m.dataAccess.map((d) => `${d.kind} ${d.target} [${d.operation}]  (${cite(d.ref)})`);
+        const rows = m.dataAccess.map((d) => `${d.kind} ${d.target} [${d.operation}${d.via ? ` via ${d.via}` : ""}]  (${cite(d.ref)})`);
         return ok(rows.length ? rows.join("\n") : "No data access found.");
       } catch (e) {
         return fail(e);
@@ -139,6 +141,26 @@ export function createServer(): McpServer {
     async ({ path, view }) => {
       try {
         return ok(renderArchitecture(await getModel(path), view ?? "all"));
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "map_schema",
+    {
+      title: "Map database schema",
+      description:
+        "List the tables, keys, indexes, stored procedures, functions, triggers and views found in SQL files (Oracle, DB2, PostgreSQL, MySQL). For each routine it shows the tables it reads and writes and which code calls it. Also lists tables no code touches and foreign keys that cross proposed modules. Reads DDL text only, not a live database.",
+      inputSchema: {
+        path: pathArg,
+        table: z.string().optional().describe("Show only this table."),
+      },
+    },
+    async ({ path, table }) => {
+      try {
+        return ok(renderSchema(await getModel(path), table));
       } catch (e) {
         return fail(e);
       }

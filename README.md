@@ -12,6 +12,7 @@ An open-source [MCP](https://modelcontextprotocol.io) server and skill. The serv
 ## What you get
 
 - **A map of the code.** HTTP endpoints, JPA entities, embedded SQL, stored procedure calls and messaging (JMS, Kafka, RabbitMQ, SQS), each with a `file:line` citation.
+- **The database schema.** Tables, keys and indexes from SQL files, and what each stored procedure, view and trigger reads and writes. Tables hidden inside procedures count as shared use, and foreign keys that cross proposed services are listed.
 - **Boundaries based on real coupling.** Types and tables are clustered by dependencies and shared tables, not by package folders. Shared tables, shared base classes and messaging seams are reported.
 - **Architecture diagrams.** Mermaid diagrams of the current structure and a suggested target architecture, with suggested table owners, communication patterns and a migration order. See the example below.
 - **Requirements and stories.** Drafts with citations and acceptance criteria skeletons. Stories export as a Jira CSV, requirements as Markdown for Confluence or Word.
@@ -90,6 +91,7 @@ No codebase handy? Use the bundled example: clone this repo and scan `test/fixtu
 | `map_data_access` | Entities, SQL tables, stored procedures |
 | `map_messaging` | JMS, Kafka, RabbitMQ, SQS consumers and producers |
 | `propose_service_boundaries` | Candidate modules clustered by type dependencies and shared tables, with shared tables and messaging seams |
+| `map_schema` | Tables, keys and indexes from SQL files, what each stored procedure, view and trigger reads and writes (Oracle, DB2, PostgreSQL, MySQL), who calls them, and foreign keys that cross modules |
 | `generate_architecture` | Mermaid diagrams of the current structure and a suggested target architecture, with data ownership, communication and migration order suggestions |
 | `export_modernization_pack` | Write the architecture, requirements, stories and a Jira CSV into the codebase under `docs/modernization`, optionally on a local branch ready for a pull request |
 | `generate_requirements` | Draft requirements with citations |
@@ -152,11 +154,11 @@ flowchart LR
   n_order_svc --> n_order_ent
   n_shipping_ctrl --> n_shipping_svc
   n_shipping_svc --> n_shipping_other
-  t_orders[("orders")]
   t_customers[("customers")]
+  t_orders[("orders")]
   t_invoices[("invoices")]
-  t_shipments[("shipments")]
   t_order_lines[("order_lines")]
+  t_shipments[("shipments")]
   t_stock_items[("stock_items")]
   t_p_sp_credit_check[("proc sp_credit_check")]
   t_p_sp_reserve_stock[("proc sp_reserve_stock")]
@@ -187,6 +189,11 @@ flowchart LR
   n_shipping_other -->|"read"| t_shipments
   n_shipping_other -->|"read"| t_orders
   n_shipping_other -->|"write"| t_shipments
+  n_customer_other -->|"read (via sp_credit_check)"| t_customers
+  n_customer_other -->|"read (via sp_credit_check)"| t_invoices
+  n_customer_other -->|"write (via sp_credit_check)"| t_customers
+  n_inventory_other -->|"read (via sp_reserve_stock)"| t_order_lines
+  n_inventory_other -->|"write (via sp_reserve_stock)"| t_stock_items
   q_jms_order_placed{{"order.placed"}}
   q_jms_order_placed -->|"consumes"| n_billing_svc
   q_jms_invoice_created{{"invoice.created"}}
@@ -253,6 +260,7 @@ flowchart LR
   core_billing -.->|"writes (shared)"| tb_customers
   core_order -.->|"reads (shared)"| tb_customers
   core_report -.->|"reads (shared)"| tb_customers
+  core_customer -.->|"reads (shared)"| tb_invoices
   core_report -.->|"reads (shared)"| tb_invoices
   core_inventory -.->|"reads (shared)"| tb_order_lines
   core_billing -.->|"reads (shared)"| tb_orders
@@ -278,10 +286,10 @@ Least entangled first, scored as two points per module it depends on plus one pe
 
 | Order | Module | Depends on | Used by | Shared tables touched | Events | Note |
 |---|---|---|---|---|---|---|
-| 1 | customer | none | billing, order, report | none | none | No outbound dependencies. Other modules rely on it, so give it a stable API first. |
-| 2 | inventory | order | order | `order_lines` | consumes order.cancelled | Circular with order. Break the cycle first, with an event or by moving the shared data to one side. |
-| 3 | shipping | order | report | `orders` | consumes invoice.created | Depends on order and is used by report. Extract later. |
-| 4 | billing | customer, order | report | `customers`, `orders` | publishes invoice.created; consumes order.placed | Depends on customer, order and is used by report. Extract later. |
+| 1 | inventory | order | order | `order_lines` | consumes order.cancelled | Circular with order. Break the cycle first, with an event or by moving the shared data to one side. |
+| 2 | shipping | order | report | `orders` | consumes invoice.created | Depends on order and is used by report. Extract later. |
+| 3 | customer | billing | billing, order, report | `invoices` | none | Circular with billing. Break the cycle first, with an event or by moving the shared data to one side. |
+| 4 | billing | customer, order | customer, report | `customers`, `orders` | publishes invoice.created; consumes order.placed | Circular with customer. Break the cycle first, with an event or by moving the shared data to one side. |
 | 5 | order | customer, inventory | billing, inventory, report, shipping | `customers` | publishes order.cancelled; publishes order.placed | Circular with inventory. Break the cycle first, with an event or by moving the shared data to one side. |
 | 6 | report | billing, customer, order, shipping | none | `customers`, `invoices`, `orders`, `shipments` | none | Depends on billing, customer, order, shipping. Extract after those, or replace the dependencies with APIs first. |
 
@@ -318,7 +326,7 @@ A skill alone struggles on very large repos, and a server alone produces drafts 
 |---|---|
 | Java: Spring MVC, JPA, JDBC, JMS, Kafka, RabbitMQ, SQS | Analyzed with a tree-sitter parser |
 | C#, TypeScript, JavaScript, Go, Rust, Python | Files are counted. Analyzers are planned |
-| SQL schema files and stored procedure bodies | Not read yet. Planned |
+| SQL files: Oracle, DB2, PostgreSQL, MySQL | Tables, keys, indexes, and what stored procedures, views and triggers read and write. SQL built at run time is flagged, not followed |
 | XML wiring, MyBatis mappers | Not read |
 
 Dependencies between classes are matched by simple class name, and method-level calls are not recorded. Table ownership and target architecture are rule-based suggestions for a design discussion, not decisions. The [validation notes](docs/validation.md) list known misses.

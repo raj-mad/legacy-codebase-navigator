@@ -26,20 +26,27 @@ Each became a fixture and a test (`test/fixtures/java-realworld`).
 ### Still wrong or missing
 
 - `Person` has only two subtypes, so `Owner -> Person` remains and is reported as a dependency from `owner` to `vet`.
-- The SQL schema files under `src/main/resources/db` are not read (roadmap item 3).
 - The HTML templates and their link to controllers are not read.
+
+### SQL schema files (goal 3)
+
+The three dialect copies of `schema.sql` (H2, MySQL, PostgreSQL) give 7 tables once merged, with every foreign key and index, and 0 routines because petclinic has none. Two problems showed up and were fixed with tests: an index on `(owner_id, LOWER(name))` was recorded as a plain index on `owner_id`, and the same index appeared once per dialect under three names. The `vet_specialties` join table was reported as never touched by code, because it exists only in a `@JoinTable` annotation. It is now recorded from the annotation.
+
+`claims-processing-ws` has one Flyway migration with one table, and the scan finds it with its seven columns.
 
 ## test/fixtures/legacy-shop
 
-A hand-written retail monolith with shared database tables, a table written from two areas, stored procedures, JMS, direct service calls and a reporting job that reads everything. See `test/fixtures/legacy-shop/ARCHITECTURE.md` for the full report.
+A hand-written retail monolith with shared database tables, a table written from two areas, stored procedures with their SQL, JMS, direct service calls and a reporting job that reads everything. See `test/fixtures/legacy-shop/ARCHITECTURE.md` for the full report.
 
 Running it exposed two more problems, fixed with tests:
 
 1. A qualified type such as `org.example.model.BaseEntity` was recorded as four dependencies, one per package segment. It is now one reference.
 2. An order service that depends equally on customer and inventory services was merged into one of them. Groups that each own a table now need a stronger link to merge, unless the link is between entities or tables.
 
+Adding the SQL files showed two things the Java alone hid: `sp_credit_check` reads invoices, so customer and billing depend on each other, and five foreign keys cross module lines. It also showed that using the new links as clustering edges breaks the grouping, which is why they are reported only.
+
 Remaining judgment calls in this example: the report job is proposed as its own service because it reads four other modules. It may be better replaced by a data warehouse or read models. The report says what it reads. It does not decide.
 
 ## Other codebases
 
-Not yet run: spring-petclinic-microservices, jpetstore-6 (MyBatis XML, a known gap) and a large Spring monolith to check speed and noise.
+Stored procedure parsing has only been run on hand-written fixtures for Oracle, DB2, PostgreSQL and MySQL, not on a real Oracle or DB2 code base. Not yet run: spring-petclinic-microservices, jpetstore-6 (MyBatis XML, a known gap) and a large Spring monolith to check speed and noise.

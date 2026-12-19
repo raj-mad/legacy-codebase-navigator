@@ -6,6 +6,7 @@ export type Language =
   | "go"
   | "rust"
   | "python"
+  | "sql"
   | "unknown";
 
 export interface SourceRef {
@@ -65,6 +66,8 @@ export interface DataAccess {
   kind: "jpa-entity" | "sql" | "stored-procedure";
   target: string; // table, entity or procedure name
   operation: "read" | "write" | "call" | "unknown";
+  /** Set when the access comes from a stored procedure or view the code calls, not from the code itself. */
+  via?: string;
   owner?: string; // TypeNode id
   ref: SourceRef;
 }
@@ -78,7 +81,62 @@ export interface MessagingLink {
   ref: SourceRef;
 }
 
+export interface SchemaColumn {
+  name: string;
+  type: string;
+  primaryKey: boolean;
+  nullable: boolean;
+}
+
+export interface ForeignKey {
+  name?: string;
+  columns: string[];
+  refTable: string;
+  refColumns: string[];
+}
+
+export interface SchemaIndex {
+  name: string;
+  columns: string[];
+  unique: boolean;
+}
+
+/** A table defined in a DDL file (CREATE TABLE and later ALTER TABLE or CREATE INDEX). */
+export interface SchemaTable {
+  id: string;
+  name: string;
+  schema?: string;
+  columns: SchemaColumn[];
+  primaryKey: string[];
+  foreignKeys: ForeignKey[];
+  indexes: SchemaIndex[];
+  ref: SourceRef;
+}
+
+/** A stored procedure, function, trigger, view or package body found in SQL files. */
+export interface Routine {
+  id: string;
+  name: string;
+  schema?: string;
+  kind: "procedure" | "function" | "trigger" | "view" | "package";
+  reads: string[]; // table names
+  writes: string[];
+  calls: string[]; // other routines
+  /** Plain "name(...);" statements. Resolved against known routines after the scan, then merged into calls. */
+  bareCalls?: string[];
+  /** For triggers, the table they fire on. */
+  table?: string;
+  /** True when the body builds SQL at run time, so reads and writes may be incomplete. */
+  dynamicSql: boolean;
+  ref: SourceRef;
+}
+
+/** Bump when the model gains data, so a model saved by an older version is scanned again instead of reused. */
+export const MODEL_VERSION = 2;
+
 export interface CodebaseModel {
+  /** Absent in models saved by older versions. */
+  modelVersion?: number;
   root: string;
   scannedAt: string;
   fileCount: number;
@@ -90,4 +148,7 @@ export interface CodebaseModel {
   /** Absent in models saved by older versions. */
   types: TypeNode[];
   dependencies: Dependency[];
+  /** Absent in models saved by older versions. */
+  schemaTables?: SchemaTable[];
+  routines?: Routine[];
 }

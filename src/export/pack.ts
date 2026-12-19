@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { CodebaseModel } from "../types.js";
 import { renderArchitecture } from "../generate/architecture.js";
+import { renderSchema } from "../generate/schema.js";
 import { groupByModule } from "../generate/modules.js";
 import { renderBoundaries, renderRequirements } from "../generate/requirements.js";
 import { buildStories, renderStories } from "../generate/stories.js";
@@ -46,7 +47,7 @@ function jiraRows(model: CodebaseModel): string[][] {
   return rows;
 }
 
-function readme(modules: string[]): string {
+function readme(modules: string[], hasSchema: boolean): string {
   return [
     "# Modernization pack",
     "",
@@ -56,6 +57,9 @@ function readme(modules: string[]): string {
     "|---|---|---|",
     "| `ARCHITECTURE.md` | Current structure and a suggested target architecture as Mermaid diagrams, with data ownership, communication and migration order suggestions | Keep in the repository. GitHub and GitLab render the diagrams |",
     "| `BOUNDARIES.md` | The module grouping behind the architecture, with shared tables and messaging seams | Keep in the repository |",
+    ...(hasSchema
+      ? ["| `SCHEMA.md` | Tables, keys, and what each stored procedure, view and trigger reads and writes, found in the SQL files | Keep in the repository. Use it to plan data ownership |"]
+      : []),
     "| `REQUIREMENTS.md` | Draft requirements with source citations, all modules | Confluence, a Word document, or your requirements tool |",
     "| `requirements/<module>.md` | The same requirements, one file per module | One Confluence page per module |",
     "| `STORIES.md` | Draft stories with acceptance criteria skeletons, all modules | Reference |",
@@ -93,8 +97,10 @@ export async function exportPack(model: CodebaseModel, options: PackOptions = {}
   const modules = [...groupByModule(model).keys()].sort();
 
   const files = new Map<string, string>();
-  files.set("README.md", readme(modules));
+  const hasSchema = !!(model.schemaTables?.length || model.routines?.length);
+  files.set("README.md", readme(modules, hasSchema));
   files.set("ARCHITECTURE.md", renderArchitecture(model) + "\n");
+  if (hasSchema) files.set("SCHEMA.md", renderSchema(model) + "\n");
   files.set("BOUNDARIES.md", renderBoundaries(model) + "\n");
   files.set("REQUIREMENTS.md", renderRequirements(model) + "\n");
   files.set("STORIES.md", renderStories(model) + "\n");

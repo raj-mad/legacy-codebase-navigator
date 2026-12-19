@@ -53,10 +53,12 @@ test("the legacy problems are found", async () => {
   assert.ok(boundariesOf(model).sharedTypes.some((t) => t.name === "BaseEntity"));
 });
 
-test("migration order starts with the independent module and ends with the report", async () => {
+test("migration order ends with the report and calls out the circular dependencies", async () => {
   const a = analyzeArchitecture(await scanCodebase(exampleDir));
-  assert.equal(a.order[0].module, "customer");
   assert.equal(a.order[a.order.length - 1].module, "report");
+  // sp_credit_check reads invoices, so customer and billing depend on each other.
+  const customer = a.order.find((o) => o.module === "customer")!;
+  assert.match(customer.note, /Circular with billing/);
   const inventory = a.order.find((o) => o.module === "inventory")!;
   assert.match(inventory.note, /Circular with order/);
 });

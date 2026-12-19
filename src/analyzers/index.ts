@@ -1,8 +1,9 @@
 import type { Analyzer } from "./analyzer.js";
 import type { Language } from "../types.js";
 import { javaAnalyzer } from "./java.js";
+import { sqlAnalyzer, SQL_EXTENSIONS } from "./sql/index.js";
 
-export const analyzers: Analyzer[] = [javaAnalyzer];
+export const analyzers: Analyzer[] = [javaAnalyzer, sqlAnalyzer];
 
 /** Extensions we count for the language summary even without an analyzer. */
 export const extensionLanguages: Record<string, Language> = {
@@ -15,6 +16,7 @@ export const extensionLanguages: Record<string, Language> = {
   ".go": "go",
   ".rs": "rust",
   ".py": "python",
+  ...Object.fromEntries(SQL_EXTENSIONS.map((e) => [e, "sql" as Language])),
 };
 
 export function analyzerFor(ext: string): Analyzer | undefined {
