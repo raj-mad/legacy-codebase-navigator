@@ -15,6 +15,8 @@ export async function getModel(rootInput: string, rescan = false): Promise<Codeb
       const saved = JSON.parse(
         await fs.readFile(path.join(root, ".navigator", "model.json"), "utf8"),
       ) as CodebaseModel;
+      saved.types ??= [];
+      saved.dependencies ??= [];
       cache.set(root, saved);
       return saved;
     } catch {

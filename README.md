@@ -21,7 +21,7 @@ A skill alone struggles on very large repos. An MCP server alone produces drafts
 | `list_endpoints` | HTTP endpoints with handlers and locations |
 | `map_data_access` | Entities, SQL tables, stored procedures |
 | `map_messaging` | JMS, Kafka, RabbitMQ, SQS consumers and producers |
-| `propose_service_boundaries` | Candidate modules (heuristic) |
+| `propose_service_boundaries` | Candidate modules clustered by type dependencies and shared tables, with shared tables and messaging seams |
 | `generate_requirements` | Draft requirements with citations |
 | `generate_stories` | Draft stories with acceptance criteria skeletons |
 
