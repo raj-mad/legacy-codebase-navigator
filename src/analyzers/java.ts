@@ -161,6 +161,11 @@ function collectConstants(root: Node): Constants {
 /** Type names mentioned in a type expression. Names inside type arguments are flagged. */
 function typeRefs(n: Node, inArgs = false): { name: string; generic: boolean }[] {
   if (n.type === "type_identifier") return [{ name: n.text, generic: inArgs }];
+  // org.example.Foo is one reference to Foo. The package parts are not types.
+  if (n.type === "scoped_type_identifier") {
+    const last = n.namedChildren[n.namedChildren.length - 1];
+    return last?.type === "type_identifier" ? [{ name: last.text, generic: inArgs }] : [];
+  }
   const here = inArgs || n.type === "type_arguments";
   return n.namedChildren.flatMap((c) => typeRefs(c, here));
 }

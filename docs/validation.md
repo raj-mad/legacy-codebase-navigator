@@ -29,6 +29,17 @@ Each became a fixture and a test (`test/fixtures/java-realworld`).
 - The SQL schema files under `src/main/resources/db` are not read (roadmap item 3).
 - The HTML templates and their link to controllers are not read.
 
+## examples/legacy-shop
+
+A hand-written retail monolith with shared database tables, a table written from two areas, stored procedures, JMS, direct service calls and a reporting job that reads everything. See `examples/legacy-shop/ARCHITECTURE.md` for the full report.
+
+Running it exposed two more problems, fixed with tests:
+
+1. A qualified type such as `org.example.model.BaseEntity` was recorded as four dependencies, one per package segment. It is now one reference.
+2. An order service that depends equally on customer and inventory services was merged into one of them. Groups that each own a table now need a stronger link to merge, unless the link is between entities or tables.
+
+Remaining judgment calls in this example: the report job is proposed as its own service because it reads four other modules. It may be better replaced by a data warehouse or read models. The report says what it reads. It does not decide.
+
 ## Other codebases
 
 Not yet run: spring-petclinic-microservices, jpetstore-6 (MyBatis XML, a known gap) and a large Spring monolith to check speed and noise.

@@ -23,6 +23,13 @@ test("test sources can be included on request", async () => {
   assert.ok(m.dataAccess.some((d) => d.target === "test_only_table"));
 });
 
+test("qualified type names are one reference, not one per package segment", async () => {
+  const m = await scanCodebase(fixture);
+  const names = new Set(m.dependencies.map((d) => d.to));
+  for (const bogus of ["org", "example", "app", "model"]) assert.ok(!names.has(bogus), bogus);
+  assert.ok(m.dependencies.some((d) => d.to === "BaseEntity" && d.kind === "extends"));
+});
+
 test("a JPQL entity name resolves to the entity table", async () => {
   const m = await scanCodebase(fixture);
   const sql = m.dataAccess.filter((d) => d.kind === "sql").map((d) => d.target).sort();

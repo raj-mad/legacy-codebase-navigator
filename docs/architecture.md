@@ -40,7 +40,7 @@ The grammar is a WebAssembly file so that `npm install` never needs a native too
 3. **Edges** between types come from dependencies, weighted by how strong the coupling is: nesting 5, `extends` and `implements` 3, fields, constructor parameters and generic arguments 2, `new` and static calls 1, method signatures and local variables 0.5. Edges from a type to a table are weighted by access: write or unknown 3, procedure call 2, read 1. Table names are compared case-insensitively without a schema prefix.
 4. **Shared base types are not glue.** A type with at least three subtypes and no findings of its own, such as `BaseEntity`, has its inheritance edges ignored. Otherwise every entity in the codebase lands in one group. These types are listed in the report instead.
 5. **Messaging is not an edge.** A queue between two groups is where a service boundary can sit, so producer and consumer pairs in different modules are reported as seams instead.
-6. **Louvain modularity** groups tightly coupled nodes. It splits sparse chains such as controller, service and repository, so a merge step joins two groups when the weight between them is at least 25 percent of the smaller group's total coupling.
+6. **Louvain modularity** groups tightly coupled nodes. It splits sparse chains such as controller, service and repository, so a merge step joins two groups when the weight between them is at least 25 percent of the smaller group's total coupling. When both groups own a table, a call between their services is treated as a boundary and the bar is 50 percent. References between entities or tables (JPA associations) keep the 25 percent bar, because that is data-model coupling.
 7. Types with no detected edges join the group that holds most of their directory, otherwise the package folder groups them.
 8. Groups are named by their package folder when it holds most of the group and no other group claims it, otherwise by their most accessed table. The package prefix shared by the whole codebase (for example `org/springframework/samples/petclinic`) is ignored when naming.
 
@@ -49,6 +49,22 @@ JPQL queries name entities, not tables. After scanning, a SQL target that matche
 `propose_service_boundaries` reports the modules, shared tables with every access cited, dependencies between modules, and messaging seams. `generate_requirements` and `generate_stories` use the same modules.
 
 The clustering is a starting point. Heavily shared utility types and base classes pull groups together, a reference by a name that matches more than one class is skipped and listed as unresolved, and an unannotated class is only reached if some other type references it by name.
+
+## Architecture report
+
+`generate_architecture` (`src/generate/architecture.ts`) turns the boundary analysis into a report with two Mermaid diagrams and four suggestion sections. GitHub, GitLab and most documentation tools render Mermaid.
+
+- **Current structure.** Per module, the controllers, services, repositories, entities and other classes found, with the references between them, the tables and procedures they touch (read, write, call or entity mapping) and the messaging destinations. Dashed arrows cross module lines. At most 25 tables are drawn.
+- **Proposed service map.** One box per module with its API, its logic and the tables it should own. Solid arrows are direct references that would become API calls. Dashed red arrows are tables touched from another module. Hexagons are queues between modules.
+- **Suggested data ownership.** The owner of a table is the module that writes it most (entity mapping and writes count 3, procedure calls 2, reads 1). For each other module the pattern is a read API or replicated read model when it only reads, and routing writes through the owner, or moving the logic, when it writes. Stored procedures are treated the same way.
+- **Suggested communication.** Direct references between modules become an API or an event. Existing messaging seams are kept.
+- **Suggested migration order.** Modules are scored as two points per module they depend on plus one per module that depends on them, lowest first. Dependencies include direct references and tables owned elsewhere. Circular dependencies are called out.
+
+All of this is rule-based. It states what the code shows and proposes the obvious next move. Business reasoning, such as whether a read model is acceptable, stays with the team and the skill.
+
+The `view` argument limits the output to `current` or `target`. A codebase with one module gets the current structure and a statement that there is nothing to split.
+
+`examples/legacy-shop` is a retail monolith written to show the usual legacy problems. Its generated report is committed, and the diagrams in the README are copied from it. `npm run example` regenerates both, and a test fails if either is out of date.
 
 ## Validation
 

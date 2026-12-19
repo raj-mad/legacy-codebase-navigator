@@ -22,8 +22,202 @@ A skill alone struggles on very large repos. An MCP server alone produces drafts
 | `map_data_access` | Entities, SQL tables, stored procedures |
 | `map_messaging` | JMS, Kafka, RabbitMQ, SQS consumers and producers |
 | `propose_service_boundaries` | Candidate modules clustered by type dependencies and shared tables, with shared tables and messaging seams |
+| `generate_architecture` | Mermaid diagrams of the current structure and a suggested target architecture, with data ownership, communication and migration order suggestions |
 | `generate_requirements` | Draft requirements with citations |
 | `generate_stories` | Draft stories with acceptance criteria skeletons |
+
+## Example: a legacy monolith and the suggested target
+
+`examples/legacy-shop` is a small retail monolith with the usual legacy problems: one shared database, billing writing to the customers table, stored procedures, JMS between areas, services calling each other directly, and a nightly report that reads every table. These diagrams are the real output of `generate_architecture` on it. Regenerate them with `npm run example`.
+
+<!-- architecture-example:start -->
+### Legacy structure
+
+What the code does today, grouped by proposed module. Solid arrows are references inside a module. Dashed arrows cross module lines and are the coupling to break. Cylinders are tables and procedures, hexagons are messaging destinations.
+
+```mermaid
+flowchart LR
+  subgraph sg_order["order"]
+    n_order_ctrl["Controllers (1)<br/>OrderController"]
+    n_order_svc["Services (1)<br/>OrderService"]
+    n_order_ent["Entities (2)<br/>Order, OrderLine"]
+    n_order_other["Other classes (1)<br/>OrderDao"]
+  end
+  subgraph sg_billing["billing"]
+    n_billing_ctrl["Controllers (1)<br/>InvoiceController"]
+    n_billing_svc["Services (1)<br/>BillingService"]
+    n_billing_ent["Entities (1)<br/>Invoice"]
+    n_billing_other["Other classes (1)<br/>InvoiceDao"]
+  end
+  subgraph sg_customer["customer"]
+    n_customer_ctrl["Controllers (1)<br/>CustomerController"]
+    n_customer_svc["Services (1)<br/>CustomerService"]
+    n_customer_ent["Entities (1)<br/>Customer"]
+    n_customer_other["Other classes (1)<br/>CustomerDao"]
+  end
+  subgraph sg_inventory["inventory"]
+    n_inventory_ctrl["Controllers (1)<br/>InventoryController"]
+    n_inventory_svc["Services (1)<br/>InventoryService"]
+    n_inventory_ent["Entities (1)<br/>StockItem"]
+    n_inventory_other["Other classes (1)<br/>InventoryDao"]
+  end
+  subgraph sg_shipping["shipping"]
+    n_shipping_ctrl["Controllers (1)<br/>ShipmentController"]
+    n_shipping_svc["Services (1)<br/>ShippingService"]
+    n_shipping_ent["Entities (1)<br/>Shipment"]
+    n_shipping_other["Other classes (1)<br/>ShipmentDao"]
+  end
+  subgraph sg_report["report"]
+    n_report_other["Other classes (2)<br/>NightlyReport, ReportDao"]
+  end
+  n_billing_svc --> n_billing_other
+  n_billing_ctrl --> n_billing_svc
+  n_customer_ctrl --> n_customer_svc
+  n_customer_svc --> n_customer_other
+  n_inventory_ctrl --> n_inventory_svc
+  n_inventory_svc --> n_inventory_other
+  n_order_ctrl --> n_order_svc
+  n_order_svc --> n_order_other
+  n_order_svc -.->|"uses"| n_customer_svc
+  n_order_svc -.->|"uses"| n_inventory_svc
+  n_order_svc --> n_order_ent
+  n_shipping_ctrl --> n_shipping_svc
+  n_shipping_svc --> n_shipping_other
+  t_orders[("orders")]
+  t_customers[("customers")]
+  t_invoices[("invoices")]
+  t_shipments[("shipments")]
+  t_order_lines[("order_lines")]
+  t_stock_items[("stock_items")]
+  t_p_sp_credit_check[("proc sp_credit_check")]
+  t_p_sp_reserve_stock[("proc sp_reserve_stock")]
+  n_billing_ent -->|"mapping"| t_invoices
+  n_billing_other -->|"read"| t_invoices
+  n_billing_other -->|"read"| t_orders
+  n_billing_other -->|"write"| t_invoices
+  n_billing_other -->|"write"| t_customers
+  n_customer_ent -->|"mapping"| t_customers
+  n_customer_other -->|"read"| t_customers
+  n_customer_other -->|"write"| t_customers
+  n_customer_other -->|"call"| t_p_sp_credit_check
+  n_inventory_other -->|"read"| t_stock_items
+  n_inventory_other -->|"call"| t_p_sp_reserve_stock
+  n_inventory_other -->|"read"| t_order_lines
+  n_inventory_ent -->|"mapping"| t_stock_items
+  n_order_ent -->|"mapping"| t_orders
+  n_order_other -->|"read"| t_orders
+  n_order_other -->|"read"| t_customers
+  n_order_other -->|"write"| t_orders
+  n_order_other -->|"write"| t_order_lines
+  n_order_ent -->|"mapping"| t_order_lines
+  n_report_other -->|"read"| t_orders
+  n_report_other -->|"read"| t_customers
+  n_report_other -->|"read"| t_invoices
+  n_report_other -->|"read"| t_shipments
+  n_shipping_ent -->|"mapping"| t_shipments
+  n_shipping_other -->|"read"| t_shipments
+  n_shipping_other -->|"read"| t_orders
+  n_shipping_other -->|"write"| t_shipments
+  q_jms_order_placed{{"order.placed"}}
+  q_jms_order_placed -->|"consumes"| n_billing_svc
+  q_jms_invoice_created{{"invoice.created"}}
+  n_billing_svc -->|"publishes"| q_jms_invoice_created
+  q_jms_order_cancelled{{"order.cancelled"}}
+  q_jms_order_cancelled -->|"consumes"| n_inventory_svc
+  n_order_svc -->|"publishes"| q_jms_order_placed
+  n_order_svc -->|"publishes"| q_jms_order_cancelled
+  q_jms_invoice_created -->|"consumes"| n_shipping_svc
+```
+
+### Suggested target architecture
+
+One box per proposed service with the tables it should own. Solid arrows are API calls found in the code. Dashed red arrows are direct database sharing that needs a decision. Hexagons are queues between services.
+
+```mermaid
+flowchart LR
+  subgraph sv_order["order service"]
+    api_order["API: 3 endpoints<br/>GET /api/orders/{id}, POST /api/orders, PUT /api/orders/{id}/cancel"]
+    core_order["Logic: 5 types"]
+    api_order --> core_order
+    tb_order_lines[("order_lines")]
+    core_order --> tb_order_lines
+    tb_orders[("orders")]
+    core_order --> tb_orders
+  end
+  subgraph sv_billing["billing service"]
+    api_billing["API: 1 endpoint<br/>GET /api/invoices/{id}"]
+    core_billing["Logic: 4 types"]
+    api_billing --> core_billing
+    tb_invoices[("invoices")]
+    core_billing --> tb_invoices
+  end
+  subgraph sv_customer["customer service"]
+    api_customer["API: 2 endpoints<br/>GET /api/customers/{id}, POST /api/customers"]
+    core_customer["Logic: 4 types"]
+    api_customer --> core_customer
+    tb_customers[("customers")]
+    core_customer --> tb_customers
+    tb_p_sp_credit_check[("proc sp_credit_check")]
+    core_customer --> tb_p_sp_credit_check
+  end
+  subgraph sv_inventory["inventory service"]
+    api_inventory["API: 1 endpoint<br/>GET /api/stock/{sku}"]
+    core_inventory["Logic: 4 types"]
+    api_inventory --> core_inventory
+    tb_p_sp_reserve_stock[("proc sp_reserve_stock")]
+    core_inventory --> tb_p_sp_reserve_stock
+    tb_stock_items[("stock_items")]
+    core_inventory --> tb_stock_items
+  end
+  subgraph sv_shipping["shipping service"]
+    api_shipping["API: 1 endpoint<br/>GET /api/shipments/{id}"]
+    core_shipping["Logic: 4 types"]
+    api_shipping --> core_shipping
+    tb_shipments[("shipments")]
+    core_shipping --> tb_shipments
+  end
+  subgraph sv_report["report service"]
+    core_report["Logic: 2 types"]
+  end
+  core_order -->|"API call"| core_customer
+  core_order -->|"API call"| core_inventory
+  core_billing -.->|"writes (shared)"| tb_customers
+  core_order -.->|"reads (shared)"| tb_customers
+  core_report -.->|"reads (shared)"| tb_customers
+  core_report -.->|"reads (shared)"| tb_invoices
+  core_inventory -.->|"reads (shared)"| tb_order_lines
+  core_billing -.->|"reads (shared)"| tb_orders
+  core_report -.->|"reads (shared)"| tb_orders
+  core_shipping -.->|"reads (shared)"| tb_orders
+  core_report -.->|"reads (shared)"| tb_shipments
+  q_jms_invoice_created{{"invoice.created"}}
+  core_billing -->|"publishes"| q_jms_invoice_created
+  q_jms_invoice_created -->|"consumes"| core_shipping
+  q_jms_order_placed{{"order.placed"}}
+  core_order -->|"publishes"| q_jms_order_placed
+  q_jms_order_placed -->|"consumes"| core_billing
+  q_jms_order_cancelled{{"order.cancelled"}}
+  core_order -->|"publishes"| q_jms_order_cancelled
+  q_jms_order_cancelled -->|"consumes"| core_inventory
+  classDef shared fill:#fdecea,stroke:#c0392b,stroke-width:2px
+  class tb_customers,tb_invoices,tb_order_lines,tb_orders,tb_shipments shared
+```
+
+### Suggested migration order
+
+Least entangled first, scored as two points per module it depends on plus one per module that depends on it. Dependencies include direct references and tables owned by another module.
+
+| Order | Module | Depends on | Used by | Shared tables touched | Events | Note |
+|---|---|---|---|---|---|---|
+| 1 | customer | none | billing, order, report | none | none | No outbound dependencies. Other modules rely on it, so give it a stable API first. |
+| 2 | inventory | order | order | `order_lines` | consumes order.cancelled | Circular with order. Break the cycle first, with an event or by moving the shared data to one side. |
+| 3 | shipping | order | report | `orders` | consumes invoice.created | Depends on order and is used by report. Extract later. |
+| 4 | billing | customer, order | report | `customers`, `orders` | publishes invoice.created; consumes order.placed | Depends on customer, order and is used by report. Extract later. |
+| 5 | order | customer, inventory | billing, inventory, report, shipping | `customers` | publishes order.cancelled; publishes order.placed | Circular with inventory. Break the cycle first, with an event or by moving the shared data to one side. |
+| 6 | report | billing, customer, order, shipping | none | `customers`, `invoices`, `orders`, `shipments` | none | Depends on billing, customer, order, shipping. Extract after those, or replace the dependencies with APIs first. |
+
+The full report, with data ownership and communication suggestions, is in [`examples/legacy-shop/ARCHITECTURE.md`](examples/legacy-shop/ARCHITECTURE.md).
+<!-- architecture-example:end -->
 
 ## Install
 

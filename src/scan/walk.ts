@@ -15,6 +15,8 @@ export interface WalkedFile {
 
 export async function* walk(root: string, dir = root): AsyncGenerator<WalkedFile> {
   const entries = await fs.readdir(dir, { withFileTypes: true });
+  // Sorted so results do not depend on the filesystem's listing order.
+  entries.sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
   for (const entry of entries) {
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) {
