@@ -5,8 +5,8 @@ Thanks for helping. This project is small and the rules are few.
 ## Set up
 
 ```bash
-git clone https://github.com/raj-mad/legacy-codebase-navigator.git
-cd legacy-codebase-navigator
+git clone https://github.com/raj-mad/legacy-migration-navigator.git
+cd legacy-migration-navigator
 npm install
 npm run build
 npm test

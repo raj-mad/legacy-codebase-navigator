@@ -19,7 +19,7 @@ const fail = (e: unknown): ToolResult => ({
 const pathArg = z.string().describe("Absolute path to the root of the codebase");
 
 export function createServer(): McpServer {
-  const server = new McpServer({ name: "legacy-codebase-navigator", version: "0.1.0" });
+  const server = new McpServer({ name: "legacy-migration-navigator", version: "0.1.0" });
 
   server.registerTool(
     "scan_codebase",

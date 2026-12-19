@@ -4,4 +4,4 @@ import { createServer } from "./server.js";
 
 const server = createServer();
 await server.connect(new StdioServerTransport());
-console.error("legacy-codebase-navigator MCP server running on stdio");
+console.error("legacy-migration-navigator MCP server running on stdio");
