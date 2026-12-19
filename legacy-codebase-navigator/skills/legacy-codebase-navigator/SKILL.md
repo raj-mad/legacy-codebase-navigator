@@ -1,0 +1,29 @@
+---
+name: legacy-codebase-navigator
+description: Analyze a legacy monolith (Java/Spring first, other languages planned) and turn it into microservice requirements and user stories. Use when asked to understand, map, document or re-platform a legacy codebase, find its APIs, data access, stored procedures or messaging, or write migration requirements and stories. Works best with the legacy-codebase-navigator MCP server connected.
+---
+
+# Legacy Codebase Navigator
+
+The MCP server indexes the code. You supply the judgment: reading the code, finding business rules, and writing requirements a team can build from.
+
+## Workflow
+
+1. **Scan.** Call `scan_codebase` with the repo's absolute path. Report the counts and any languages that were counted but not analyzed.
+2. **Map the surface.** Call `list_endpoints`, `map_data_access` and `map_messaging`. Note shared tables, stored procedures and message destinations used by more than one area.
+3. **Propose boundaries.** Call `propose_service_boundaries`, then challenge it. Merge modules that share tables or call each other heavily. Split modules that mix unrelated business capabilities.
+4. **Read the code behind the index.** For each candidate service, open the handlers, services and stored procedure definitions the tools cite. Capture business rules, validations, error handling, transaction boundaries and side effects. The scanner does not extract these.
+5. **Generate drafts.** Call `generate_requirements` and `generate_stories` for one module at a time. Merge in what you learned in step 4, replacing every TODO or open question you can resolve.
+6. **Review with the user.** Present boundaries, assumptions and unresolved questions before finalizing.
+
+## Rules
+
+- Cite `file:line` for every requirement. Do not state behavior you have not seen in code.
+- Mark gaps explicitly (for example "unknown: retry policy"). Never guess.
+- Treat the scanner as a starting index. It uses heuristics and can miss multi-line annotations, SQL text blocks and XML-configured wiring. Search the code directly when something looks missing.
+- Prefer stories that preserve existing behavior first. Redesign is a separate decision for the user.
+- Call out direct database sharing and stored procedures as migration risks.
+
+## Output shape
+
+For each service: purpose, owned data, APIs, events consumed and produced, dependencies on other modules, requirements (with citations), stories (with Given/When/Then criteria), open questions.
