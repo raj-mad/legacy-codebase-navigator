@@ -1,5 +1,7 @@
 # Legacy Codebase Navigator
 
+[![CI](https://github.com/raj-mad/legacy-codebase-navigator/actions/workflows/ci.yml/badge.svg)](https://github.com/raj-mad/legacy-codebase-navigator/actions/workflows/ci.yml)
+
 An open-source MCP server and skill that reads a legacy codebase, maps its APIs, data access and messaging, and drafts requirements and stories for re-platforming it into microservices.
 
 Status: early scaffold. Java (Spring style) has a starter analyzer. Other languages are counted but not analyzed yet.
@@ -26,7 +28,7 @@ A skill alone struggles on very large repos. An MCP server alone produces drafts
 ## Install
 
 ```bash
-git clone https://github.com/<your-user>/legacy-codebase-navigator.git
+git clone https://github.com/raj-mad/legacy-codebase-navigator.git
 cd legacy-codebase-navigator
 npm install
 npm run build
