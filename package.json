@@ -1,7 +1,32 @@
 {
   "name": "legacy-codebase-navigator",
   "version": "0.1.0",
-  "description": "MCP server and skill that analyzes legacy codebases and produces microservice requirements and stories.",
+  "description": "MCP server and skill that maps a legacy codebase, proposes microservice boundaries, draws the architecture, and drafts requirements and stories with source citations.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "modelcontextprotocol",
+    "legacy",
+    "legacy-modernization",
+    "modernization",
+    "microservices",
+    "monolith",
+    "architecture",
+    "spring-boot",
+    "java",
+    "requirements",
+    "user-stories",
+    "claude"
+  ],
+  "homepage": "https://github.com/raj-mad/legacy-codebase-navigator#readme",
+  "bugs": {
+    "url": "https://github.com/raj-mad/legacy-codebase-navigator/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raj-mad/legacy-codebase-navigator.git"
+  },
+  "license": "MIT",
   "type": "module",
   "bin": {
     "legacy-codebase-navigator": "dist/index.js"
@@ -18,20 +43,14 @@
     "start": "node dist/index.js",
     "test": "tsx --test test/*.test.ts",
     "example": "tsx scripts/generate-example.ts",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build && npm test"
   },
   "engines": {
     "node": ">=20"
   },
-  "keywords": [
-    "mcp",
-    "modelcontextprotocol",
-    "legacy",
-    "modernization",
-    "microservices",
-    "claude"
-  ],
-  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
     "web-tree-sitter": "^0.27.3",
