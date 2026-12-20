@@ -5,6 +5,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node 20+](https://img.shields.io/badge/node-%3E%3D20-brightgreen)
 
+[![legacy-migration-navigator MCP server](https://glama.ai/mcp/servers/raj-mad/legacy-migration-navigator/badges/score.svg)](https://glama.ai/mcp/servers/raj-mad/legacy-migration-navigator)
+
 **Point an AI assistant at a legacy Java monolith. Get a map of what it does, a suggested microservice split, and the requirements and stories to build it, every finding tied to a source line.**
 
 An open-source [MCP](https://modelcontextprotocol.io) server and skill. The server reads the code and answers structured questions. The skill carries the method for turning those answers into something a team can build from.
@@ -81,6 +83,10 @@ To enable the guided workflow, copy [`skills/legacy-migration-navigator`](skills
 The scan writes a cache to `.navigator/model.json` inside the scanned folder, and the export writes to `docs/modernization`. Scan a clone if you do not want either in your working copy. Test sources (`src/test`) are skipped unless you pass `include_tests`.
 
 No codebase handy? Use the bundled example: clone this repo and scan `test/fixtures/legacy-shop`.
+
+## Try it online
+
+Browse the tools, check the quality score and test the server in [MCP Inspector](https://glama.ai/mcp/inspector) on its [Glama listing](https://glama.ai/mcp/servers/raj-mad/legacy-migration-navigator).
 
 ## Tools
 
