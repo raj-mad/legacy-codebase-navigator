@@ -367,3 +367,7 @@ Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.
 ## License
 
 [MIT](LICENSE)
+
+## Related
+
+[visualize-anything](https://github.com/raj-mad/visualize-anything): a Claude skill that turns any PDF, doc or codebase into an interactive, source-traced map at three zoom levels.
